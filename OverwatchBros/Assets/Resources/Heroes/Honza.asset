@@ -46,7 +46,7 @@ MonoBehaviour:
   backEuler: {x: 0, y: 0, z: -25}
   backScale: 1
   tintCharacter: 0
-  animations: {fileID: 0}
+  animations: {fileID: 11400000, guid: 2b16e502be10dc14f8598f49ae2ba941, type: 2}
   sleeveColor: {r: 0.7, g: 0.8, b: 0.92, a: 1}
   skinColor: {r: 0.82, g: 0.63, b: 0.52, a: 1}
   spawnLines:

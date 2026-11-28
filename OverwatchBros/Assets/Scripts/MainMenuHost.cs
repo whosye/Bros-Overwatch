@@ -6,8 +6,8 @@ public partial class MainMenuUI
 {
     readonly Button[] mapButtons=new Button[MatchManager.MapNames.Length];
     Button deathmatch,attack,push,create,test;
-    TextMeshProUGUI ruleLabel,ruleValue,mapSummary;
-    GameObject advanced;
+    TextMeshProUGUI ruleLabel,ruleValue,mapSummary,attackLimitValue;
+    GameObject advanced,attackLimitRow;
     Image mapPreview;
     void BuildHost()
     {
@@ -28,9 +28,15 @@ public partial class MainMenuUI
         MenuStyle.Button(host.transform,"−",new Vector2(-455,-80),new Vector2(80,60),()=>ChangeRule(-1),false,35);
         ruleValue=MenuStyle.Text(host.transform,"RuleValue","",new Vector2(-300,-80),new Vector2(210,60),30,null,TextAlignmentOptions.Center);
         MenuStyle.Button(host.transform,"+",new Vector2(-145,-80),new Vector2(80,60),()=>ChangeRule(1),false,35);
-        MenuStyle.Rule(host.transform,new Vector2(-430,-140),700);
-        MenuStyle.Button(host.transform,"Pokročilé   ›",new Vector2(-430,-190),new Vector2(700,54),()=>advanced.SetActive(!advanced.activeSelf),false,25);
-        advanced=MenuStyle.Box(host.transform,"Advanced",new Vector2(-430,-260),new Vector2(700,66),Color.clear).gameObject;
+        attackLimitRow=MenuStyle.Box(host.transform,"AttackMatchLimit",new Vector2(-430,-144),new Vector2(700,50),Color.clear).gameObject;
+        var limit=attackLimitRow.transform;
+        MenuStyle.Text(limit,"Label","Čas útoků celkem",new Vector2(-210,0),new Vector2(280,50),25);
+        MenuStyle.Button(limit,"−",new Vector2(-25,0),new Vector2(80,46),()=>ChangeAttackLimit(-1),false,30);
+        attackLimitValue=MenuStyle.Text(limit,"Value","",new Vector2(130,0),new Vector2(210,46),28,null,TextAlignmentOptions.Center);
+        MenuStyle.Button(limit,"+",new Vector2(285,0),new Vector2(80,46),()=>ChangeAttackLimit(1),false,30);
+        MenuStyle.Rule(host.transform,new Vector2(-430,-178),700);
+        MenuStyle.Button(host.transform,"Pokročilé   ›",new Vector2(-430,-215),new Vector2(700,54),()=>advanced.SetActive(!advanced.activeSelf),false,25);
+        advanced=MenuStyle.Box(host.transform,"Advanced",new Vector2(-430,-274),new Vector2(700,60),Color.clear).gameObject;
         test=MenuStyle.Button(advanced.transform,"",Vector2.zero,new Vector2(700,58),()=>{ MatchManager.PendingTestCooldowns=!MatchManager.PendingTestCooldowns; RefreshHost(); },false,23);
         advanced.SetActive(false);
         MenuStyle.Text(host.transform,"MapLabel","MAPA",new Vector2(420,230),new Vector2(680,50),27,MenuStyle.Muted);
@@ -68,6 +74,11 @@ public partial class MainMenuUI
         else HostOptions.Kills+=delta;
         RefreshHost();
     }
+    void ChangeAttackLimit(int delta)
+    {
+        HostOptions.AttackMatchLimit += delta * MatchManager.AttackLimitStep;
+        RefreshHost();
+    }
     void RefreshHost()
     {
         bool capture=HostOptions.Mode==MatchManager.ModeAttack;
@@ -75,6 +86,8 @@ public partial class MainMenuUI
         SelectButton(deathmatch,!capture&&!pushing); SelectButton(attack,capture); SelectButton(push,pushing);
         ruleLabel.text=pushing?"Délka zápasu":capture?"Zabrání bodu":"Zabití na výhru";
         ruleValue.text=pushing?$"{MatchManager.PushMatchSeconds/60f:0} min":capture?HostOptions.CaptureSeconds+" s":HostOptions.Kills.ToString();
+        attackLimitRow.SetActive(capture);
+        attackLimitValue.text=MatchManager.AttackLimitLabel(HostOptions.AttackMatchLimit);
         for(int i=0;i<mapButtons.Length;i++)
         {
             if(mapButtons[i]==null)continue;

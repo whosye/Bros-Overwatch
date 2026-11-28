@@ -5,15 +5,16 @@ using UnityEngine.UI;
 
 // Prehravani "play of the game" na konci zapasu: uvodni karta se jmenem hrace a pak jeho akce prehrana primo ve hre
 // (data posila PotgRecorder, prehrava ReplayPlayer - v plnem rozliseni, s jeho HUD a zvuky hry).
-// Uvod = scenka hrdiny (PotgIntro) a karta jako v Overwatchi (PotgCard). Casy uvodu jdou podle hodin scenky, takze
-// zpomaleni ve vrcholu scenky uvod o tu chvili prodlouzi (nic se neutne). Ukazka z editoru (PotgIntro.Preview)
+// Uvod = scenka hrdiny (PotgIntro) a karta (PotgCard). Vsechny scenky maji stejnou delku.
+// Ukazka z editoru (PotgIntro.Preview)
 // ukaze kartu a pusti znelku i bez zapasu.
+[DefaultExecutionOrder(1010)] // Po PotgIntro, aby pred strihem dobehl posledni snimek scenky.
 public class PotgUI : MonoBehaviour
 {
-    enum Phase { Hidden, Intro, Playing, Outro }
+    enum Phase { Hidden, Loading, Intro, Playing, Outro }
 
-    // Uvod trva 5 s (uvod znelky; se zpomalenim o chvili dele), pak 12 s zaznamu a sekunda dojezdu.
-    const float IntroSeconds = 5f;        // bez scenky (scenka muze byt delsi - PotgIntro.Length)
+    // Po uvodu nasleduje zaznam a sekunda dojezdu.
+    public const float IntroSeconds = 5.5f;
     const float OutroSeconds = 1f;
     const float MaxWaitSeconds = 10f;
     const float CardBeforeEnd = 2.0f;     // scenka: karta vjede 2 s pred koncem uvodu (v detailu obliceje)
@@ -32,7 +33,7 @@ public class PotgUI : MonoBehaviour
     bool preview;     // ukazka z editoru: bez zapasu a zaznamu, konci se scenkou
     bool cardSwoosh, cardHit;
 
-    AudioSource introSource;
+    AudioSource introSource, announcementSource;
 
     // Znelka uvodni karty: vlastni nahravka z Assets/Resources/Audio/potg_intro (mp3 / wav / ogg), jinak generovana.
     static AudioClip IntroClip()
@@ -44,12 +45,16 @@ public class PotgUI : MonoBehaviour
     // Data zaznamu (prichazeji po kouscich), pak se prehraji ve scene (ReplayPlayer).
     byte[] data;
     int received;
+    ReplayClip replay;
+    System.Action beginIntro;
 
     Phase phase = Phase.Hidden;
     float phaseStart;
 
-    public static bool IsShowing => instance != null && instance.phase != Phase.Hidden;
+    public static bool IsShowing => instance != null && instance.phase is Phase.Intro or Phase.Playing or Phase.Outro;
     public static bool IsPlaying => instance != null && instance.phase == Phase.Playing;
+    public static string SoundtrackId => IsShowing ? instance.soundtrackId : null;
+    string soundtrackId;
 
     void Awake()
     {
@@ -85,6 +90,13 @@ public class PotgUI : MonoBehaviour
         introSource = music.AddComponent<AudioSource>();
         introSource.playOnAwake = false;
         introSource.spatialBlend = 0f;
+        var announcement = new GameObject("PotgAnnouncement");
+        announcement.transform.SetParent(transform, false);
+        announcementSource = announcement.AddComponent<AudioSource>();
+        announcementSource.playOnAwake = false;
+        announcementSource.spatialBlend = 0f;
+        announcementSource.priority = 32;
+        announcementSource.clip = Resources.Load<AudioClip>("Audio/potg_announcement");
 
         overlay.SetActive(false);
     }
@@ -95,36 +107,49 @@ public class PotgUI : MonoBehaviour
             instance = null;
     }
 
-    public static void Begin(string playerName, string heroName, int team, int totalBytes, string category = "", int heroIndex = -1)
+    public static void Begin(string playerName, string heroName, int team, int totalBytes, string category = "", int heroIndex = -1,
+        string soundtrackId = MusicCueLibrary.Original)
     {
         if (instance == null) return;
-        // vse, co jeste dohrava ze hry (hlasky, ultimatky), hned utichne
-        HeroVoice.SilenceAll();
-        Fx.StopGlobalSounds();
-        instance.preview = false;
-        instance.BeginInternal(playerName, heroName, team, totalBytes, category);
-
-        // Scenka hrdiny; kdyz nejde (hrdina bez modelu), zustane cerna karta.
-        instance.cinematic = PotgIntro.Play(heroIndex);
-        instance.LayoutIntro();
+        var ui = instance;
+        ui.Hide();
+        ui.data = new byte[totalBytes];
+        ui.SetPhase(Phase.Loading);
+        ui.beginIntro = () =>
+        {
+            HeroVoice.SilenceAll();
+            Fx.StopGlobalSounds();
+            ui.soundtrackId = soundtrackId;
+            ui.BeginInternal(playerName, heroName, team, category);
+            ui.cinematic = PotgIntro.Play(heroIndex);
+            ui.LayoutIntro();
+        };
     }
 
     // Ukazka z editoru (scenka uz bezi): karta s prezdivkou z menu a znelka, bez zapasu a zaznamu.
     public static void BeginPreview(string heroName)
     {
         if (instance == null) return;
+        instance.data = null;
+        instance.beginIntro = null;
         instance.preview = true;
-        instance.BeginInternal(MainMenuUI.PlayerName, heroName, 0, 0, "Ukázka z editoru");
+        instance.soundtrackId = null;
+        instance.BeginInternal(MainMenuUI.PlayerName, heroName, 0, "Ukázka z editoru");
         instance.cinematic = true;
         instance.LayoutIntro();
     }
 
-    // Karta: pri scence vlevo dole, na cerne karte uprostred.
+    // Pri prvnim snimku uz je aktivni posluchac scenky nebo herni kamery.
     void LayoutIntro()
     {
         card.Place(cinematic);
         background.color = cinematic ? new Color(0f, 0f, 0f, 0f) : Color.black;
         bottomShade.gameObject.SetActive(false);
+        if (announcementSource.clip != null)
+        {
+            announcementSource.volume = GameSettings.VoiceVolume;
+            announcementSource.Play();
+        }
     }
 
     public static void AddChunk(int offset, byte[] chunk)
@@ -142,10 +167,8 @@ public class PotgUI : MonoBehaviour
             instance.Hide();
     }
 
-    void BeginInternal(string playerName, string heroName, int team, int totalBytes, string category)
+    void BeginInternal(string playerName, string heroName, int team, string category)
     {
-        data = new byte[totalBytes];
-        received = 0;
         cardSwoosh = cardHit = false;
 
         card.Set(playerName, heroName, category, UiKit.TeamColor(team));
@@ -159,10 +182,14 @@ public class PotgUI : MonoBehaviour
         SetPhase(Phase.Intro);
         overlay.SetActive(true);
 
-        introSource.clip = IntroClip();
-        introSource.volume = 0.9f;
-        introSource.pitch = 1f;
-        introSource.Play();
+        introSource.Stop();
+        if (!AdaptiveMusic.BeginPotg() && GameSettings.MusicEnabled)
+        {
+            introSource.clip = IntroClip();
+            introSource.volume = 0.9f * GameSettings.MusicVolume;
+            introSource.pitch = 1f;
+            introSource.Play();
+        }
     }
 
     void SetPhase(Phase next)
@@ -184,12 +211,17 @@ public class PotgUI : MonoBehaviour
         phase = Phase.Hidden;
         data = null;
         received = 0;
+        replay = null;
+        beginIntro = null;
         cinematic = false;
         preview = false;
+        soundtrackId = null;
         PotgIntro.Stop();
         ReplayPlayer.Stop();
         if (introSource != null)
             introSource.Stop();
+        if (announcementSource != null)
+            announcementSource.Stop();
         if (overlay != null)
             overlay.SetActive(false);
     }
@@ -208,18 +240,36 @@ public class PotgUI : MonoBehaviour
         }
 
         float elapsed = Time.unscaledTime - phaseStart;
+        if (announcementSource.isPlaying)
+            announcementSource.volume = GameSettings.VoiceVolume;
+        if (phase == Phase.Loading)
+        {
+            if (received >= data.Length)
+            {
+                try { replay = ReplayClip.Deserialize(data); }
+                catch (System.Exception e) { Debug.LogWarning("[POTG] Zaznam nejde precist: " + e.Message); }
+                data = null;
+                var start = beginIntro;
+                beginIntro = null;
+                if (replay == null) Hide();
+                else start();
+            }
+            else if (elapsed > MaxWaitSeconds) Hide();
+            return;
+        }
 
         // Znelka: pri uvodni karte naplno, pod akci tise (at je slyset zvuk hry), na konci do ztracena.
         // (zpomaleni scenky ji nemeni - nahravka hraje porad stejne)
         if (introSource != null && introSource.isPlaying)
         {
             float wanted = phase == Phase.Intro ? 0.9f : phase == Phase.Playing ? 0.6f : 0.6f * Mathf.Clamp01(1f - elapsed / OutroSeconds);
+            wanted *= GameSettings.MusicEnabled ? GameSettings.MusicVolume : 0f;
             introSource.volume = Mathf.MoveTowards(introSource.volume, wanted, Time.unscaledDeltaTime * 1.5f);
         }
 
         if (phase == Phase.Intro)
         {
-            // hodiny uvodu: cas scenky (zpomaleni ho protahne), bez scenky realny cas
+            // Karta se ridi choreografii scenky, strih na zaznam pevnou delkou uvodu.
             float clock = cinematic && PotgIntro.Active ? PotgIntro.Clock : elapsed;
             float length = cinematic && PotgIntro.Active ? PotgIntro.Length : IntroSeconds;
             float k = clock - (cinematic ? length - CardBeforeEnd : BlackCardInAt);
@@ -249,25 +299,12 @@ public class PotgUI : MonoBehaviour
                 return;
             }
 
-            bool complete = data != null && received >= data.Length;
-            if (clock >= length && (complete || elapsed > MaxWaitSeconds))
+            if (elapsed >= IntroSeconds)
             {
-                ReplayClip clip = null;
-                if (complete)
-                {
-                    try { clip = ReplayClip.Deserialize(data); }
-                    catch (System.Exception e) { Debug.LogWarning("[POTG] Zaznam nejde precist: " + e.Message); }
-                }
-
-                if (clip == null)
-                {
-                    Hide();
-                    return;
-                }
-
                 PotgIntro.Stop();
                 SetPhase(Phase.Playing);
-                ReplayPlayer.Play(clip);
+                ReplayPlayer.Play(replay);
+                replay = null;
             }
             return;
         }

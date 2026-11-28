@@ -236,7 +236,7 @@ public static class LivingRoomSetup
         MapBuildKit.Beam(fireplace, "Poleno", P(fu - 0.35f, 0.38f, 0.98f), P(fu + 0.35f, 0.38f, 1.02f), 0.12f, m.bark);
         MapBuildKit.Beam(fireplace, "Poleno", P(fu - 0.3f, 0.47f, 1.02f), P(fu + 0.28f, 0.44f, 0.98f), 0.11f, m.bark);
         var flame = MapBuildKit.MeshObject(fireplace, "Plamen", MapBuildKit.ConeMesh(), P(fu, 0.42f, 1.0f), Quaternion.identity, new Vector3(0.28f, 0.45f, 0.2f), m.fire, false);
-        var fireLight = AddLight(fireplace, "SvetloOhne", P(fu, 0.8f, 1.5f), new Color(1f, 0.55f, 0.2f), 7f, 2.5f);
+        var fireLight = AddLight(fireplace, "SvetloOhne", P(fu, 0.8f, 1.5f), new Color(1f, 0.55f, 0.2f), 3.6f, 2.5f);
         var flicker = fireLight.gameObject.AddComponent<FireFlicker>();
         flicker.flame = flame.transform;
         GameObjectUtility.SetStaticEditorFlags(flame, 0);
@@ -283,7 +283,8 @@ public static class LivingRoomSetup
         MapBuildKit.Beam(root, "Zaves", table + Vector3.up * (r.ceiling - 0.5f) + Vector3.forward * 0.5f, table + Vector3.up * r.ceiling + Vector3.forward * 0.5f, 0.02f, m.black);
         MapBuildKit.Beam(root, "Zaves", table + Vector3.up * (r.ceiling - 0.5f) - Vector3.forward * 0.5f, table + Vector3.up * r.ceiling - Vector3.forward * 0.5f, 0.02f, m.black);
         MapBuildKit.Box(root, "Svitidlo", table + Vector3.up * (r.ceiling - 0.62f), new Vector3(0.3f, 0.02f, 1.2f), Quaternion.identity, m.lamp, false, true, false);
-        AddLight(root, "SvetloJidelna", table + Vector3.up * (r.ceiling - 0.8f), new Color(1f, 0.85f, 0.65f), 7f, 1.6f);
+        AddLight(root, "SvetloJidelna", table + Vector3.up * (r.ceiling - 0.8f), new Color(1f, 0.85f, 0.65f),
+            5.5f, 1.6f, LightmapBakeType.Mixed);
 
         // --- obrazy, hodiny a ozdoby na zdech ---
         Picture(root, P(3.8f, 1.9f, depth - 0.03f), 180f, 0.8f, 0.55f, m.painting0, m);
@@ -294,9 +295,11 @@ public static class LivingRoomSetup
         // Nastenna lampa nad sedackou.
         var wallLamp = P(4.6f, 2.05f, depth - 0.1f);
         MapBuildKit.Box(root, "NastennaLampa", wallLamp, new Vector3(0.22f, 0.22f, 0.12f), Quaternion.identity, m.lamp, false, true, false);
-        AddLight(root, "SvetloSedacka", wallLamp + Vector3.back * 0.3f, new Color(1f, 0.78f, 0.5f), 6f, 1.4f);
+        AddLight(root, "SvetloSedacka", wallLamp + Vector3.back * 0.3f, new Color(1f, 0.78f, 0.5f),
+            4.5f, 1.2f, LightmapBakeType.Baked);
         // Hlavni stropni svetlo v obyvaci casti.
-        AddLight(root, "SvetloObyvak", P(5.5f, r.ceiling - 0.4f, depth * 0.5f), new Color(1f, 0.85f, 0.7f), 9f, 1.2f);
+        AddLight(root, "SvetloObyvak", P(5.5f, r.ceiling - 0.4f, depth * 0.5f), new Color(1f, 0.85f, 0.7f),
+            6.2f, 1.2f, LightmapBakeType.Mixed);
         return true;
     }
 
@@ -519,7 +522,8 @@ public static class LivingRoomSetup
         Part(p, "Podstavec", new Vector3(0f, 0.02f, 0f), new Vector3(0.3f, 0.04f, 0.3f), m.darkWood);
         MapBuildKit.Beam(p, "Tyc", position, position + Vector3.up * 1.45f, 0.04f, m.darkWood);
         MapBuildKit.MeshObject(p, "Stinitko", MapBuildKit.ConeMesh(), position + Vector3.up * 1.3f, Quaternion.identity, new Vector3(0.42f, 0.32f, 0.42f), m.shade);
-        AddLight(p, "Svetlo", position + Vector3.up * 1.25f, new Color(1f, 0.75f, 0.45f), 5f, 1.2f);
+        AddLight(p, "Svetlo", position + Vector3.up * 1.25f, new Color(1f, 0.75f, 0.45f),
+            3.2f, 0.9f, LightmapBakeType.Baked);
     }
 
     static void Vase(Transform parent, Vector3 position, Mats m)
@@ -576,7 +580,8 @@ public static class LivingRoomSetup
         MapBuildKit.MeshObject(parent, "Koberec", MapBuildKit.FlatMesh("Koberec", points, uv), Vector3.zero, Quaternion.identity, Vector3.one, material, false);
     }
 
-    static Light AddLight(Transform parent, string name, Vector3 position, Color color, float range, float intensity)
+    static Light AddLight(Transform parent, string name, Vector3 position, Color color, float range, float intensity,
+        LightmapBakeType bakeType = LightmapBakeType.Realtime)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, true);
@@ -586,7 +591,8 @@ public static class LivingRoomSetup
         light.color = color;
         light.range = range;
         light.intensity = intensity;
-        light.shadows = LightShadows.None;
+        light.lightmapBakeType = bakeType;
+        light.shadows = bakeType == LightmapBakeType.Realtime ? LightShadows.None : LightShadows.Soft;
         return light;
     }
 }

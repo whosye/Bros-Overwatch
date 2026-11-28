@@ -1,0 +1,701 @@
+{
+  "schemaVersion": 1,
+  "shared": [],
+  "versions": [
+    {
+      "id": "Bros Overwatch Theme_AI_Arcade.mp3",
+      "useShared": true,
+      "cues": [
+        {
+          "id": "attack.setup",
+          "enabled": true,
+          "start": 3.6,
+          "end": 23.6,
+          "fadeIn": 3,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 0,
+              "to": 3,
+              "fadeIn": 0,
+              "fadeOut": 3,
+              "amount": 300
+            },
+            {
+              "kind": "echo",
+              "from": 0,
+              "to": 3,
+              "fadeIn": 0,
+              "fadeOut": 3,
+              "amount": 0.2,
+              "delay": 0.24,
+              "feedback": 0.28
+            }
+          ]
+        },
+        {
+          "id": "attack.start",
+          "enabled": true,
+          "start": 23.551,
+          "end": 40.812,
+          "fadeIn": 0,
+          "fadeOut": 8,
+          "loop": false,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 12.01,
+              "to": 17.261,
+              "fadeIn": 2.353999999999999,
+              "fadeOut": 0,
+              "amount": 300
+            },
+            {
+              "kind": "echo",
+              "from": 11.56,
+              "to": 17.261,
+              "fadeIn": 2.353999999999999,
+              "fadeOut": 0,
+              "amount": 0.2,
+              "delay": 0.2,
+              "feedback": 0.4
+            }
+          ]
+        },
+        {
+          "id": "attack.results",
+          "enabled": true,
+          "start": 171.99,
+          "end": 190.408,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.point",
+          "enabled": true,
+          "start": 73.195,
+          "end": 86.395,
+          "fadeIn": 1,
+          "fadeOut": 5,
+          "loop": true,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 0,
+              "to": 1.678,
+              "fadeIn": 0,
+              "fadeOut": 1,
+              "amount": 1250
+            }
+          ]
+        },
+        {
+          "id": "attack.capture",
+          "enabled": true,
+          "start": 90.006,
+          "end": 106.221,
+          "fadeIn": 1,
+          "fadeOut": 1,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.overtime",
+          "enabled": true,
+          "start": 106.221,
+          "end": 122.7,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.end",
+          "enabled": true,
+          "start": 132.478,
+          "end": 165.99,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "deathmatch.start",
+          "enabled": true,
+          "start": 22.905,
+          "end": 42.905,
+          "fadeIn": 1,
+          "fadeOut": 0,
+          "loop": false,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 0,
+              "to": 1,
+              "fadeIn": 0,
+              "fadeOut": 1,
+              "amount": 1250
+            }
+          ]
+        },
+        {
+          "id": "deathmatch.near_end",
+          "enabled": true,
+          "start": 106.221,
+          "end": 122.7,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "deathmatch.end",
+          "enabled": true,
+          "start": 138.478,
+          "end": 172.99,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "deathmatch.results",
+          "enabled": true,
+          "start": 142.002,
+          "end": 190.4,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "menu",
+          "enabled": true,
+          "start": 2.856,
+          "end": 233.84,
+          "fadeIn": 1,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 0,
+              "to": 1,
+              "fadeIn": 0,
+              "fadeOut": 1,
+              "amount": 1250
+            }
+          ],
+          "source": "Ambient"
+        },
+        {
+          "id": "lobby",
+          "enabled": true,
+          "start": 0,
+          "end": 233.84,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": [],
+          "source": "Ambient"
+        },
+        {
+          "id": "attack.intermission",
+          "enabled": true,
+          "start": 182.519,
+          "end": 190.408,
+          "fadeIn": 3,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 0,
+              "to": 1.336,
+              "fadeIn": 0,
+              "fadeOut": 1,
+              "amount": 800
+            }
+          ]
+        },
+        {
+          "id": "attack.setup_next",
+          "enabled": true,
+          "start": 116.75,
+          "end": 139.05,
+          "fadeIn": 10,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 0,
+              "to": 11.625,
+              "fadeIn": 0,
+              "fadeOut": 3,
+              "amount": 100
+            }
+          ]
+        },
+        {
+          "id": "potg",
+          "enabled": true,
+          "start": 134.291,
+          "end": 155.447,
+          "fadeIn": 0,
+          "fadeOut": 3,
+          "loop": false,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 18.155,
+              "to": 21.156,
+              "fadeIn": 3.001,
+              "fadeOut": 0,
+              "amount": 500
+            }
+          ]
+        },
+        {
+          "id": "attack.start_next",
+          "enabled": true,
+          "start": 23.551,
+          "end": 40.812,
+          "fadeIn": 0,
+          "fadeOut": 4,
+          "loop": false,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 12.16,
+              "to": 17.261,
+              "fadeIn": 4,
+              "fadeOut": 0,
+              "amount": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "@original",
+      "useShared": false,
+      "cues": [
+        {
+          "id": "menu",
+          "enabled": true,
+          "start": 0,
+          "end": 461.564,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "Bros Overwatch Theme_Creed.mp3",
+      "useShared": true,
+      "cues": [
+        {
+          "id": "menu",
+          "enabled": true,
+          "start": 0,
+          "end": 359.8,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "lobby",
+          "enabled": true,
+          "start": 0,
+          "end": 359.8,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "potg",
+          "enabled": true,
+          "start": 175.776,
+          "end": 196.27,
+          "fadeIn": 4,
+          "fadeOut": 4,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "attack.setup",
+          "enabled": true,
+          "start": 111.934,
+          "end": 131.782,
+          "fadeIn": 5,
+          "fadeOut": 0,
+          "loop": false,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 0,
+              "to": 4,
+              "fadeIn": 0,
+              "fadeOut": 4,
+              "amount": 300
+            }
+          ],
+          "source": "_NO VOCALS"
+        },
+        {
+          "id": "attack.start",
+          "enabled": true,
+          "start": 180.938,
+          "end": 193.527,
+          "fadeIn": 0,
+          "fadeOut": 4,
+          "loop": false,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 7,
+              "to": 12.589,
+              "fadeIn": 4,
+              "fadeOut": 0,
+              "amount": 300
+            }
+          ],
+          "source": "_NO VOCALS"
+        },
+        {
+          "id": "attack.intermission",
+          "enabled": true,
+          "start": 221.705,
+          "end": 230.605,
+          "fadeIn": 3,
+          "fadeOut": 3,
+          "loop": true,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 5,
+              "to": 8.9,
+              "fadeIn": 3,
+              "fadeOut": 0,
+              "amount": 400
+            }
+          ],
+          "source": "_NO VOCALS"
+        },
+        {
+          "id": "attack.setup_next",
+          "enabled": true,
+          "start": 111.934,
+          "end": 131.782,
+          "fadeIn": 5,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 0,
+              "to": 7.858,
+              "fadeIn": 0,
+              "fadeOut": 5,
+              "amount": 300
+            }
+          ],
+          "source": "_NO VOCALS"
+        },
+        {
+          "id": "attack.start_next",
+          "enabled": true,
+          "start": 180.938,
+          "end": 193.527,
+          "fadeIn": 0,
+          "fadeOut": 4,
+          "loop": false,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 7,
+              "to": 12.589,
+              "fadeIn": 4,
+              "fadeOut": 0,
+              "amount": 300
+            }
+          ]
+        },
+        {
+          "id": "attack.point",
+          "enabled": true,
+          "start": 221.705,
+          "end": 230.605,
+          "fadeIn": 3,
+          "fadeOut": 3,
+          "loop": true,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 5,
+              "to": 8.9,
+              "fadeIn": 3,
+              "fadeOut": 0,
+              "amount": 400
+            }
+          ]
+        },
+        {
+          "id": "attack.capture",
+          "enabled": true,
+          "start": 262.205,
+          "end": 278.386,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": [],
+          "source": "_NO VOCALS"
+        },
+        {
+          "id": "attack.results",
+          "enabled": true,
+          "start": 309.217,
+          "end": 359.832,
+          "fadeIn": 3,
+          "fadeOut": 0,
+          "loop": false,
+          "effects": [],
+          "source": "_NO VOCALS"
+        },
+        {
+          "id": "attack.overtime",
+          "enabled": true,
+          "start": 131.608,
+          "end": 145.785,
+          "fadeIn": 2,
+          "fadeOut": 5,
+          "loop": true,
+          "effects": [],
+          "source": "_NO VOCALS"
+        }
+      ]
+    },
+    {
+      "id": "Bros Overwatch Theme_Neurofunk.mp3",
+      "useShared": true,
+      "cues": [
+        {
+          "id": "menu",
+          "enabled": true,
+          "start": 0,
+          "end": 240.76,
+          "fadeIn": 1,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 0,
+              "to": 2.846,
+              "fadeIn": 0,
+              "fadeOut": 2,
+              "amount": 300
+            }
+          ]
+        },
+        {
+          "id": "lobby",
+          "enabled": true,
+          "start": 0,
+          "end": 240.76,
+          "fadeIn": 1,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "potg",
+          "enabled": true,
+          "start": 82.53,
+          "end": 102.451,
+          "fadeIn": 4,
+          "fadeOut": 2,
+          "loop": false,
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "Bros Overwatch Theme_Breakcore Jungle.mp3",
+      "useShared": true,
+      "cues": [
+        {
+          "id": "menu",
+          "enabled": true,
+          "start": 0,
+          "end": 269.56,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "lobby",
+          "enabled": true,
+          "start": 0,
+          "end": 269.56,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.setup",
+          "enabled": true,
+          "start": 138.848,
+          "end": 158.848,
+          "fadeIn": 4,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 0,
+              "to": 4,
+              "fadeIn": 0,
+              "fadeOut": 4,
+              "amount": 300
+            }
+          ]
+        },
+        {
+          "id": "attack.start",
+          "enabled": true,
+          "start": 158.848,
+          "end": 178,
+          "fadeIn": 0,
+          "fadeOut": 4,
+          "loop": false,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 14.167,
+              "to": 19.152,
+              "fadeIn": 4,
+              "fadeOut": 0,
+              "amount": 300
+            }
+          ]
+        },
+        {
+          "id": "potg",
+          "enabled": true,
+          "start": 198.506,
+          "end": 218.261,
+          "fadeIn": 4,
+          "fadeOut": 5,
+          "loop": false,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 14,
+              "to": 19.755,
+              "fadeIn": 4,
+              "fadeOut": 0,
+              "amount": 300
+            }
+          ]
+        },
+        {
+          "id": "deathmatch.start",
+          "enabled": true,
+          "start": 203.558,
+          "end": 215.56,
+          "fadeIn": 2,
+          "fadeOut": 4,
+          "loop": false,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 8.391,
+              "to": 12.002,
+              "fadeIn": 3,
+              "fadeOut": 0,
+              "amount": 300
+            }
+          ]
+        },
+        {
+          "id": "deathmatch.near_end",
+          "enabled": true,
+          "start": 237.166,
+          "end": 242.75,
+          "fadeIn": 0.1,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "deathmatch.results",
+          "enabled": true,
+          "start": 248.557,
+          "end": 269.56,
+          "fadeIn": 2,
+          "fadeOut": 0,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "attack.results",
+          "enabled": true,
+          "start": 248.504,
+          "end": 269.56,
+          "fadeIn": 2,
+          "fadeOut": 0,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "attack.capture",
+          "enabled": true,
+          "start": 91.035,
+          "end": 113.65,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "Bros Overwatch Theme_East Coast Hip Hop.mp3",
+      "useShared": true,
+      "cues": [
+        {
+          "id": "menu",
+          "enabled": true,
+          "start": 0,
+          "end": 203.56,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "lobby",
+          "enabled": true,
+          "start": 0,
+          "end": 203.56,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        }
+      ]
+    }
+  ]
+}

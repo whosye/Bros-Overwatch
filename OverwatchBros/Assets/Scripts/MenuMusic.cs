@@ -68,7 +68,8 @@ public class MenuMusic : MonoBehaviour
         var player = connected && network.LocalClient != null ? network.LocalClient.PlayerObject : null;
         var hero = player != null ? player.GetComponent<PlayerHero>() : null;
         bool lobby = connected && (match.IsLobby || (hero != null && hero.IsJoining));
-        bool wanted = GameSettings.MusicEnabled && (!connected || lobby) && !PotgIntro.Active;
+        bool wanted = GameSettings.MusicEnabled && (!connected || lobby) && !PotgIntro.Active &&
+            !PotgUI.IsShowing && !AdaptiveMusic.OwnsMenu(lobby);
         if (network != null && network.IsListening && !network.IsClient) wanted = false;
 
         gain = Mathf.MoveTowards(gain, wanted ? 1f : 0f, Time.unscaledDeltaTime / 0.8f);

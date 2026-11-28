@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -8,6 +9,7 @@ public sealed class CollectedWorldAudio : MonoBehaviour
     AudioSource stream;
     WaterCurrent[] water;
     AudioListener listener;
+    readonly List<(AudioSource source, SharedWorldAudio playback)> loops = new();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
@@ -32,17 +34,34 @@ public sealed class CollectedWorldAudio : MonoBehaviour
         yield return null;
         AudioSurface.RefreshOverlays();
         water = FindObjectsByType<WaterCurrent>();
-        if (water.Length > 0) stream = AddLoop(transform, "world_stream", 0.18f, 18f);
+        if (water.Length > 0) stream = AddAmbient(transform, "world_stream", 0.18f, 18f);
         foreach (var boiler in FindObjectsByType<Boiler>())
-            AddLoop(boiler.transform, "world_boiler_fire", 0.1f, 9f);
+            AddAmbient(boiler.transform, "world_boiler_fire", 0.1f, 9f);
         foreach (var t in FindObjectsByType<Transform>())
             if (t.name == "Krb" || t.name == "KamennyGril")
-                AddLoop(t, "world_fireplace", 0.12f, 10f, "world_boiler_fire");
+                AddAmbient(t, "world_fireplace", 0.12f, 10f, "world_boiler_fire");
+    }
+
+    AudioSource AddAmbient(Transform parent, string cue, float volume, float range, string fallbackCue = null)
+    {
+        var source = CreateLoop(parent, cue, volume, range,
+            CollectedAudioBank.SharedLoop(cue) ?? CollectedAudioBank.SharedLoop(fallbackCue));
+        if (source != null) loops.Add((source, new SharedWorldAudio()));
+        return source;
     }
 
     public static AudioSource AddLoop(Transform parent, string cue, float volume, float range, string fallbackCue = null)
     {
         var clip = CollectedAudioBank.Pick(cue) ?? CollectedAudioBank.Pick(fallbackCue);
+        var source = CreateLoop(parent, cue, volume, range, clip);
+        if (source == null) return null;
+        source.time = Random.Range(0f, Mathf.Max(0.01f, clip.length - 0.1f));
+        source.Play();
+        return source;
+    }
+
+    static AudioSource CreateLoop(Transform parent, string cue, float volume, float range, AudioClip clip)
+    {
         if (clip == null) return null;
         var go = new GameObject("CollectedLoop_" + cue);
         go.transform.SetParent(parent, false);
@@ -56,12 +75,17 @@ public sealed class CollectedWorldAudio : MonoBehaviour
         source.minDistance = 1.5f;
         source.maxDistance = range;
         source.dopplerLevel = 0f;
-        source.time = Random.Range(0f, Mathf.Max(0.01f, clip.length - 0.1f));
-        source.Play();
         return source;
     }
 
     void LateUpdate()
+    {
+        UpdateStreamPosition();
+        foreach (var (source, playback) in loops)
+            playback.Update(source, source != null && source.isActiveAndEnabled && !source.mute);
+    }
+
+    void UpdateStreamPosition()
     {
         if (stream == null || water == null) return;
         if (listener == null || !listener.isActiveAndEnabled)
@@ -70,7 +94,7 @@ public sealed class CollectedWorldAudio : MonoBehaviour
             foreach (var candidate in FindObjectsByType<AudioListener>())
                 if (candidate.isActiveAndEnabled) { listener = candidate; break; }
         }
-        if (listener == null) return;
+        if (listener == null) { stream.mute = true; return; }
         float nearest = float.PositiveInfinity;
         Vector3 point = transform.position;
         foreach (var zone in water)

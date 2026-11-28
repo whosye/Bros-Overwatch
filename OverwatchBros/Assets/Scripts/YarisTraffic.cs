@@ -37,6 +37,7 @@ public sealed class YarisTraffic : MonoBehaviour
     [SerializeField, HideInInspector] int radioRangeVersion;
     [Range(200f, 22000f)] public float radioCutoff = 1100f;
     AudioSource radioSource;
+    readonly SharedWorldAudio radioPlayback = new SharedWorldAudio();
     AudioLowPassFilter radioFilter;
 
     Transform bouncePivot;
@@ -162,8 +163,7 @@ public sealed class YarisTraffic : MonoBehaviour
             radioSource.Stop();
             radioSource.clip = radioMusic;
         }
-        if (radioMusic != null && !radioSource.isPlaying)
-            radioSource.Play();
+        radioPlayback.Update(radioSource, radioMusic != null);
     }
 
     // Migrate values already serialized in an open scene; changing a C# default alone cannot do that.
@@ -200,7 +200,7 @@ public sealed class YarisTraffic : MonoBehaviour
     void OnDisable()
     {
         ResetBounce();
-        if (radioSource != null) radioSource.Stop();
+        radioPlayback.Stop(radioSource);
     }
 
     public void RebuildRoute()

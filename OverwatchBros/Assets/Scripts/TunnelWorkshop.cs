@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Video;
@@ -39,7 +38,7 @@ public sealed class TunnelWorkshop : MonoBehaviour
     Color screenColor = new Color(0.35f, 0.65f, 0.58f);
     bool readbackPending, disposed, preparedRequested, capturedPose;
     AsyncGPUReadbackRequest pendingReadback;
-    double musicStart;
+    readonly SharedWorldAudio playback = new SharedWorldAudio();
     int generation;
 
     void OnEnable()
@@ -80,8 +79,6 @@ public sealed class TunnelWorkshop : MonoBehaviour
             music.maxDistance = audibleRadius;
             music.volume = 0f;
             music.mute = true;
-            musicStart = AudioSettings.dspTime + 0.12;
-            music.PlayScheduled(musicStart);
         }
     }
 
@@ -133,6 +130,7 @@ public sealed class TunnelWorkshop : MonoBehaviour
         {
             music.mute = gain <= 0f;
             music.volume = currentGain * musicVolume;
+            playback.Update(music, currentGain > 0f);
         }
         if (doorFilter)
             doorFilter.cutoffFrequency = Mathf.Lerp(doorFilter.cutoffFrequency,
@@ -150,7 +148,8 @@ public sealed class TunnelWorkshop : MonoBehaviour
         }
         if (nearby)
         {
-            double seconds = music && music.isPlaying ? (double)music.timeSamples / music.clip.frequency : Math.Max(0.0, AudioSettings.dspTime - musicStart);
+            double seconds = SharedWorldAudio.TimeNow;
+            if (music && music.clip) seconds = SharedWorldAudio.Phase(seconds, music.clip.length);
             Animate((seconds - beatOffsetSeconds) * beatsPerMinute / 60.0);
             if (video && video.isPlaying && Time.unscaledTime >= nextSampleTime && !readbackPending) SampleScreen();
         }
@@ -256,7 +255,7 @@ public sealed class TunnelWorkshop : MonoBehaviour
         readbackPending = false;
         preparedRequested = false;
         currentGain = 0f;
-        if (music) { music.Stop(); music.volume = 0f; music.mute = true; }
+        if (music) { playback.Stop(music); music.volume = 0f; music.mute = true; }
         if (video)
         {
             video.prepareCompleted -= VideoPrepared;

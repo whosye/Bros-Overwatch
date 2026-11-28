@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CharacterAnimSet
   idle: {fileID: 0}
   walk: {fileID: 0}
-  jog: {fileID: 0}
-  sprint: {fileID: 0}
+  jog: {fileID: 7400000, guid: fd740c0a045e57f4caa88af4a87cb9ea, type: 2}
+  sprint: {fileID: 7400000, guid: 181f3e40a0e7496419b467a2ecfd12d1, type: 2}
   jump: {fileID: 0}
   death: {fileID: 0}
   meleeAttack: {fileID: 0}

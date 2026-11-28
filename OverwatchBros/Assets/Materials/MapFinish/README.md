@@ -28,4 +28,26 @@ Kontrolní náhledy a statistiku generátor ukládá do `Temp/MapFinish_*.png` a
 `Temp/MapFinishReport.txt`. Menu **Ulozit kontrolni nahledy** je vytvoří znovu.
 Původní scéna se automaticky neukládá, aby se současně neuložily rozpracované úpravy.
 
+## Osvětlení chaty a tunelu
+
+V **Assets/Scenes/SampleScene** najdeš `SvetloJidelna` a `SvetloObyvak` v
+**Map-Domasov → HlavniChata → Interier → Obyvak**. Hlavní lampy používají **Mixed**
+a **Soft Shadows**. Okolní hráči dostávají přímé světlo a můžou vrhat stíny.
+Menší lampy a dvě světla ve skupině `OsvetleniChodby` používají **Baked**.
+Plamen v krbu používá **Realtime**, aby mohl blikat.
+
+1. Pro dolaďování vyber lampu a v Inspectoru uprav hlavně **Range**, **Intensity**
+   a **Color**. **Range** určuje, kam světlo dosáhne. **Intensity** určuje jeho jas.
+   Pokud světlo prochází zdí, zkontroluj **Shadows** na lampě a **Cast Shadows**
+   na zdi. Místnost i chodbu si prohlédni z výšky očí hráče. Tlačenice používá vlastní
+   kopii mapy `Map_DomasovPush` s vlastními hodnotami lamp.
+2. Když upravíš pevnou geometrii nebo světlo v režimu **Baked** či **Mixed**,
+   ukonči Play a klikni na **BrosOverwatch → Mapa → Osvetleni → Bake Lights (Domasov)**.
+   Příkaz přepočítá chatu a vybrané části hlavního tunelu v obou variantách Domašova
+   a uloží scénu. Použij ho i po přestavbě obýváku nebo kopie mapy pro Tlačenici.
+3. V okně **Window → Rendering → Lighting** můžeš v části **Baked Lightmaps**
+   zkontrolovat výsledek. **Bake on Scene Load** je nastavené na **Never**.
+   Pro finální Windows build spusť stávající **Compile-Game.bat**.
+   Unity přibalí poslední uložené lightmapy.
+
 Licence a zdroje textur jsou v [SOURCES.md](SOURCES.md).

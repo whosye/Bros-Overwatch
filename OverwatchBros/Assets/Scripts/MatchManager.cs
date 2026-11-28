@@ -18,6 +18,7 @@ public partial class MatchManager : NetworkBehaviour
     public NetworkVariable<int> team1Score = new NetworkVariable<int>();
     public NetworkVariable<int> scoreToWinSynced = new NetworkVariable<int>(10);
     public NetworkVariable<bool> matchOver = new NetworkVariable<bool>(false);
+    readonly NetworkVariable<bool> potgPending = new NetworkVariable<bool>(false);
     public NetworkVariable<int> winnerTeam = new NetworkVariable<int>(-1);
     public NetworkVariable<int> phase = new NetworkVariable<int>(PhaseLobby);
     public NetworkVariable<FixedString64Bytes> gameName = new NetworkVariable<FixedString64Bytes>();
@@ -85,6 +86,7 @@ public partial class MatchManager : NetworkBehaviour
         ServerResetBoiler();
 
         scoreToWinSynced.Value = Mathf.Max(1, scoreToWin);
+        PotgPending = false;
         gameName.Value = new FixedString64Bytes(string.IsNullOrWhiteSpace(PendingGameName) ? "Hra" : PendingGameName);
         ServerLoadTeamNames();
         phase.Value = PhaseLobby;
@@ -100,6 +102,7 @@ public partial class MatchManager : NetworkBehaviour
             gameMode.Value = selectedMode;
             scoreToWinSynced.Value = HostOptions.Kills;
             captureSeconds.Value = HostOptions.CaptureSeconds;
+            attackMatchLimit.Value = HostOptions.AttackMatchLimit;
         }
     }
 
@@ -233,18 +236,22 @@ public partial class MatchManager : NetworkBehaviour
     void EndMatch(int winner)
     {
         winnerTeam.Value = winner;
+        PotgPending = true;
         matchOver.Value = true;
         // kazdemu VITEZSTVI / PORAZKA podle jeho tymu (Tlacenice ma vlastni text s metry)
         if (!IsPushMode) MatchResultClientRpc(winner);
         Debug.Log(winner >= 0 ? $"Tým {winner} vyhrál zápas!" : "Remíza!");
 
-        PotgPending = true;
         StartCoroutine(PlayOfTheGame());
     }
 
     // Host nemuze spustit novy zapas ani se vratit do lobby, dokud se neprehraje play of the game
     // (nebo dokud neni jasne, ze zadny nebude).
-    public bool PotgPending { get; private set; }
+    public bool PotgPending
+    {
+        get => potgPending.Value;
+        private set => potgPending.Value = value;
+    }
 
     // Chvili po konci zapasu se vsem prehraje zaznam hrace s nejlepsi akci (nejvic zabiti v kratkem case).
     System.Collections.IEnumerator PlayOfTheGame()
@@ -370,6 +377,7 @@ public partial class MatchManager : NetworkBehaviour
         team0Score.Value = 0;
         team1Score.Value = 0;
         winnerTeam.Value = -1;
+        PotgPending = false;
         matchOver.Value = false;
 
         foreach (var client in PlayerSlots())

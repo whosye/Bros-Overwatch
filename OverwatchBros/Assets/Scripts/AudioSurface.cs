@@ -13,15 +13,52 @@ public sealed class AudioSurface : MonoBehaviour
 {
     public AudioSurfaceKind kind;
     static List<Renderer> carpets;
+    static List<(MeshRenderer renderer, FloorFace[] faces)> interiorFloors;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetOverlays() => carpets = null;
+    static void ResetOverlays()
+    {
+        carpets = null;
+        interiorFloors = null;
+    }
+
+    readonly struct FloorFace
+    {
+        readonly Vector3 a, b, c;
+        readonly float area;
+        public readonly AudioSurfaceKind kind;
+
+        public FloorFace(Vector3 a, Vector3 b, Vector3 c, AudioSurfaceKind kind)
+        {
+            this.a = a;
+            this.b = b;
+            this.c = c;
+            this.kind = kind;
+            area = Cross(b - a, c - a);
+        }
+
+        static float Cross(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;
+
+        public bool TryHeight(Vector3 feet, out float height)
+        {
+            height = 0f;
+            if (Mathf.Abs(area) < 0.00001f) return false;
+            var delta = feet - a;
+            float u = Cross(delta, c - a) / area, v = Cross(b - a, delta) / area;
+            if (u < 0f || v < 0f || u + v > 1f) return false;
+            height = a.y + u * (b.y - a.y) + v * (c.y - a.y);
+            return true;
+        }
+    }
 
     public static void RefreshOverlays()
     {
         carpets = new List<Renderer>();
+        interiorFloors = new List<(MeshRenderer, FloorFace[])>();
         foreach (var renderer in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
         {
+            if (renderer is MeshRenderer floor && IsDomasovFloor(floor.transform))
+                AddInteriorFloor(floor);
             // Living-room rugs intentionally have no collider; keep their physical geometry untouched.
             if (renderer.bounds.size.y > 0.15f) continue;
             bool carpet = TryText(renderer.name, out var named) && named == AudioSurfaceKind.Carpet;
@@ -29,6 +66,43 @@ public sealed class AudioSurface : MonoBehaviour
                 if (material != null && TryText(material.name, out var surface) && surface == AudioSurfaceKind.Carpet) carpet = true;
             if (carpet) carpets.Add(renderer);
         }
+    }
+
+    static bool IsDomasovFloor(Transform floor)
+    {
+        if (!floor.name.StartsWith("Dlazba", System.StringComparison.Ordinal) && floor.name != "Prah")
+            return false;
+        for (var section = floor.parent; section != null; section = section.parent)
+            if ((section.name == "PRIZEMI" || section.name == "Interier" || section.name == "PRVNIPATRO") &&
+                section.parent != null && section.parent.name == "HlavniChata")
+                return HasAncestor(section, "Map-Domasov") || HasAncestor(section, "Map_DomasovPush");
+        return false;
+    }
+
+    static void AddInteriorFloor(MeshRenderer floor)
+    {
+        var mesh = floor.GetComponent<MeshFilter>()?.sharedMesh;
+        if (mesh == null || !mesh.isReadable) return;
+        var vertices = mesh.vertices;
+        for (int i = 0; i < vertices.Length; i++)
+            vertices[i] = floor.transform.TransformPoint(vertices[i]);
+        var materials = floor.sharedMaterials;
+        var faces = new List<FloorFace>();
+        for (int sub = 0; sub < mesh.subMeshCount && sub < materials.Length; sub++)
+        {
+            if (materials[sub] == null || !TryText(materials[sub].name, out var surface)) continue;
+            var triangles = mesh.GetTriangles(sub);
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                var a = vertices[triangles[i]];
+                var b = vertices[triangles[i + 1]];
+                var c = vertices[triangles[i + 2]];
+                var normal = Vector3.Cross(b - a, c - a);
+                if (Mathf.Abs(normal.y) > 0.7f * normal.magnitude)
+                    faces.Add(new FloorFace(a, b, c, surface));
+            }
+        }
+        if (faces.Count > 0) interiorFloors.Add((floor, faces.ToArray()));
     }
 
     public static AudioSurfaceKind AtFeet(Component actor)
@@ -48,13 +122,32 @@ public sealed class AudioSurface : MonoBehaviour
         }
         var hits = Physics.RaycastAll(feet + Vector3.up * 0.45f, Vector3.down, 1.3f, ~0, QueryTriggerInteraction.Ignore);
         float nearest = float.PositiveInfinity;
+        float groundHeight = float.NegativeInfinity;
         AudioSurfaceKind result = AudioSurfaceKind.Stone;
         foreach (var hit in hits)
         {
             if (hit.collider.transform.IsChildOf(actor.transform) || hit.collider.GetComponentInParent<PlayerHero>() != null) continue;
             if (hit.distance >= nearest) continue;
             nearest = hit.distance;
+            groundHeight = hit.point.y;
             result = Of(hit.collider, hit.point);
+        }
+
+        // The visual tiles sit on the shared floor collider. Only consider paint at the player's feet.
+        float minHeight = Mathf.Max(feet.y - 0.16f, groundHeight - 0.06f);
+        float maxHeight = feet.y + 0.16f;
+        foreach (var (renderer, faces) in interiorFloors)
+        {
+            if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
+            var bounds = renderer.bounds;
+            if (feet.x < bounds.min.x || feet.x > bounds.max.x || feet.z < bounds.min.z || feet.z > bounds.max.z ||
+                bounds.max.y < minHeight || bounds.min.y > maxHeight) continue;
+            foreach (var face in faces)
+                if (face.TryHeight(feet, out float height) && height >= minHeight && height <= maxHeight)
+                {
+                    minHeight = height;
+                    result = face.kind;
+                }
         }
         return result;
     }
@@ -113,16 +206,16 @@ public sealed class AudioSurface : MonoBehaviour
         surface = AudioSurfaceKind.Stone;
         if (Has("seno", "hay", "straw", "slama")) surface = AudioSurfaceKind.Hay;
         else if (Has("carpet", "rug", "koberec", "rohoz", "hide", "kuze")) surface = AudioSurfaceKind.Carpet;
-        else if (Has("rubber", "guma", "pneum")) surface = AudioSurfaceKind.Rubber;
+        else if (Has("rubber", "guma", "pneum", "lino")) surface = AudioSurfaceKind.Rubber;
         else if (Has("water", "voda", "potok", "jezirko")) surface = AudioSurfaceKind.Water;
         else if (Has("glass", "sklo", "sklen")) surface = AudioSurfaceKind.Glass;
         else if (Has("gravel", "sterk", "pebble", "oblaz")) surface = AudioSurfaceKind.Gravel;
         else if (Has("sand", "pisek", "piscit")) surface = AudioSurfaceKind.Sand;
         else if (Has("grass", "trava", "travnik", "lawn", "meadow", "foliage", "leaves", "listi", "hedge", "thuja", "conifer")) surface = AudioSurfaceKind.Grass;
         else if (Has("dirt", "soil", "hlina", "mud", "zemina", "sawdust", "piliny")) surface = AudioSurfaceKind.Dirt;
-        else if (Has("tile", "dlaz", "ceram", "keram", "terracotta")) surface = AudioSurfaceKind.Tile;
+        else if (Has("tile", "dlaz", "ceram", "keram", "terracotta", "teraco", "terrazzo")) surface = AudioSurfaceKind.Tile;
         else if (Has("beam", "tram", "crate", "bedna", "furniture", "nabytek")) surface = AudioSurfaceKind.SolidWood;
-        else if (Has("wood", "drevo", "dreven", "plank", "board", "birch", "barrel", "shoji", "prkn", "palub", "timber", "sindel", "shingle", "bark", "kura")) surface = AudioSurfaceKind.Wood;
+        else if (Has("wood", "drevo", "dreven", "parket", "plank", "board", "birch", "barrel", "shoji", "prkn", "palub", "timber", "sindel", "shingle", "bark", "kura")) surface = AudioSurfaceKind.Wood;
         else if (Has("metal", "iron", "steel", "kov", "plech", "zelezo", "ocel", "chain", "mosaz", "brass", "alumin", "radlice", "powdercoat")) surface = AudioSurfaceKind.Metal;
         else if (Has("cloth", "fabric", "textil", "polstar", "soft")) surface = AudioSurfaceKind.Soft;
         else if (!Has("stone", "concrete", "brick", "rock", "beton", "kamen", "cihla", "asphalt", "slate", "plaster", "omitka")) return false;

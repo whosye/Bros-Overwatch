@@ -27,6 +27,7 @@ MonoBehaviour:
   monsterCanReload: 0
   magazineSlapReload: 1
   heavyRecoil: 1
+  magazineSwapReload: 0
   range: 140
   chargeTime: 0
   minChargeDamage: 20

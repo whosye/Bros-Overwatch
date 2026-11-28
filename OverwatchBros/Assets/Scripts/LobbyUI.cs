@@ -17,6 +17,9 @@ public class LobbyUI
     readonly Button[] teamButtons = new Button[PlayerTeam.TeamCount];
     readonly List<Button> heroButtons = new List<Button>();
     TextMeshProUGUI scoreText, scoreLabel;
+    TextMeshProUGUI attackLimitText, attackLimitLabel;
+    GameObject attackLimitField;
+    Button attackLimitMinus, attackLimitPlus;
     GameObject choices;
     Button scoreMinus;
     Button scorePlus;
@@ -128,15 +131,23 @@ public class LobbyUI
         mapName.fontStyle=FontStyles.Bold|FontStyles.Italic; mapName.transform.SetAsLastSibling();
         mapCaption=MenuStyle.Text(mapButton.transform,"MapCaption","VYBRANÁ MAPA",new Vector2(-70,87),new Vector2(230,30),18,MenuStyle.Cream);
         MenuStyle.Text(mapButton.transform,"MapArrow","›",new Vector2(174,-78),new Vector2(32,40),30,MenuStyle.Cream,TextAlignmentOptions.Center).rectTransform.localRotation=Quaternion.Euler(0,0,-90);
-        FieldLabel(settings,"Režim",-18);
-        modeButton=ValueButton(settings,"ModeValue",-18,OpenModes);
-        FieldLabel(settings,"Hrdinové",-80);
-        heroModeButton=ValueButton(settings,"HeroModeValue",-80,OpenHeroModes);
-        scoreLabel=FieldLabel(settings,"Zabití\nna výhru",-142);
-        var scoreField=FramedPanel(settings,"ScoreField",new Vector2(72,-142),new Vector2(256,44));
+        FieldLabel(settings,"Režim",9);
+        modeButton=ValueButton(settings,"ModeValue",9,OpenModes);
+        FieldLabel(settings,"Hrdinové",-43);
+        heroModeButton=ValueButton(settings,"HeroModeValue",-43,OpenHeroModes);
+        scoreLabel=FieldLabel(settings,"Zabití\nna výhru",-95);
+        var scoreField=FramedPanel(settings,"ScoreField",new Vector2(72,-95),new Vector2(256,44));
         scoreText=MenuStyle.Text(scoreField.transform,"WinRule","",Vector2.zero,new Vector2(146,40),23,null,TextAlignmentOptions.Center);
         scoreMinus=MenuStyle.Button(scoreField.transform,"−",new Vector2(-104,0),new Vector2(42,40),()=>ChangeScore(-1),false,27);
         scorePlus=MenuStyle.Button(scoreField.transform,"+",new Vector2(104,0),new Vector2(42,40),()=>ChangeScore(1),false,27);
+        attackLimitLabel=FieldLabel(settings,"Čas útoků\ncelkem",-147);
+        var limitField=FramedPanel(settings,"AttackLimitField",new Vector2(72,-147),new Vector2(256,44));
+        attackLimitField=limitField.gameObject;
+        attackLimitText=MenuStyle.Text(limitField.transform,"AttackLimit","",Vector2.zero,new Vector2(146,40),23,null,TextAlignmentOptions.Center);
+        attackLimitMinus=MenuStyle.Button(limitField.transform,"−",new Vector2(-104,0),new Vector2(42,40),()=>ChangeAttackLimit(-1),false,27);
+        attackLimitPlus=MenuStyle.Button(limitField.transform,"+",new Vector2(104,0),new Vector2(42,40),()=>ChangeAttackLimit(1),false,27);
+        attackLimitLabel.gameObject.SetActive(false);
+        attackLimitField.SetActive(false);
         FieldLabel(settings,"Cooldowny\n1 sekunda",-204);
         testButton=ValueButton(settings,"TestValue",-204,ToggleTestCooldowns,false);
         MenuStyle.Text(settings,"SettingsHint","Nastavení mění hostitel.",new Vector2(0,-256),new Vector2(400,32),19,MenuStyle.Muted,TextAlignmentOptions.Center);
@@ -382,6 +393,11 @@ public class LobbyUI
         scoreText.rectTransform.sizeDelta=new Vector2(pushMode?246:146,40);
         scoreMinus.gameObject.SetActive(isHost && !joining && !pushMode);
         scorePlus.gameObject.SetActive(isHost && !joining && !pushMode);
+        attackLimitLabel.gameObject.SetActive(captureMode);
+        attackLimitField.SetActive(captureMode);
+        if (captureMode) attackLimitText.text=MatchManager.AttackLimitLabel(match.attackMatchLimit.Value);
+        attackLimitMinus.gameObject.SetActive(isHost && !joining);
+        attackLimitPlus.gameObject.SetActive(isHost && !joining);
         startButton.gameObject.SetActive(isHost && !joining);
         startButton.interactable = mapReady && modeReady;
         UiKit.SetButtonLabel(startButton, !mapReady ? "MAPA NENÍ HOTOVÁ" : !modeReady ? "REŽIM NENÍ DOSTUPNÝ" : "START ZÁPASU");
@@ -618,6 +634,14 @@ public class LobbyUI
         var match = MatchManager.Instance;
         if (match != null)
             match.SetTestCooldowns(!match.testCooldowns.Value);
+    }
+
+    void ChangeAttackLimit(int delta)
+    {
+        var match = MatchManager.Instance;
+        if (match != null)
+            match.SetAttackMatchLimit(match.attackMatchLimit.Value + delta * MatchManager.AttackLimitStep);
+        nextRefresh=0;
     }
 
     void EnterMatch()

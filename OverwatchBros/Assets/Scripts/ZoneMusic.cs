@@ -2,7 +2,7 @@ using UnityEngine;
 
 // Hudba mista (tajna jeskyne pod tunelem): kdyz je kamera mistniho hrace uvnitr oblasti (obal vsech kolizi pod timto
 // objektem, a jen pod 'maxY' - ne v chodbe nad ni), plynule se rozehraje smyckou; po odchodu se ztlumi a pozastavi
-// (pri navratu pokracuje, kde prestala). Hraje jen u toho hrace, ktery tam je (2D zvuk, nesitovy).
+// Hlasitost je mistni; pozice ve skladbe sleduje spolecny cas i po navratu.
 // Volitelne 'focus' (prsten): kdo k nemu dojde tak blizko, ze ho primo vidi (a prsten lezi na miste), tomu se hudba
 // prolne na 'focusClip'; kdyz odejde / ztrati ho z oci, prolne se zpatky.
 public class ZoneMusic : MonoBehaviour
@@ -20,6 +20,7 @@ public class ZoneMusic : MonoBehaviour
     public float focusDistance = 12f;
 
     AudioSource source, focusSource;
+    readonly SharedWorldAudio playback = new SharedWorldAudio(), focusPlayback = new SharedWorldAudio();
     PickupSpot focusSpot;
     Bounds bounds;
     bool hasBounds;
@@ -67,20 +68,20 @@ public class ZoneMusic : MonoBehaviour
         float step = Time.unscaledDeltaTime / Mathf.Max(0.05f, fadeSeconds);
         level = Mathf.MoveTowards(level, inside && !seesFocus ? 1f : 0f, step);
         focusLevel = Mathf.MoveTowards(focusLevel, seesFocus ? 1f : 0f, step);
-        Drive(source, volume * level, level);
-        if (focusSource != null) Drive(focusSource, focusVolume * focusLevel, focusLevel);
+        source.volume = volume * level;
+        playback.Update(source, level > 0f);
+        if (focusSource != null)
+        {
+            focusSource.volume = focusVolume * focusLevel;
+            focusPlayback.Update(focusSource, focusLevel > 0f);
+        }
     }
 
-    static void Drive(AudioSource s, float vol, float lvl)
+    void OnDisable()
     {
-        s.volume = vol;
-        if (lvl > 0f && !s.isPlaying)
-        {
-            if (s.time > 0f) s.UnPause();
-            else s.Play();
-        }
-        else if (lvl <= 0f && s.isPlaying)
-            s.Pause();
+        playback.Stop(source);
+        focusPlayback.Stop(focusSource);
+        level = focusLevel = 0f;
     }
 
     // Prsten lezi na miste, je blizko a nic mezi nim a kamerou neni.

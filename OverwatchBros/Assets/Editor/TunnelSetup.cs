@@ -434,15 +434,18 @@ public static class TunnelSetup
                 lampBox.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 Object.DestroyImmediate(lampBox.GetComponent<Collider>());
 
-                var lightObject = new GameObject("Light_" + count++);
+                var lightObject = new GameObject("Light_" + count);
                 lightObject.transform.SetParent(parent, true);
                 lightObject.transform.position = new Vector3(p.x, groundY + CeilingBottom - 0.4f, p.y);
                 var light = lightObject.AddComponent<Light>();
                 light.type = LightType.Point;
                 light.color = new Color(1f, 0.82f, 0.6f);
-                light.range = 11f;
+                bool shadowed = count is 8 or 9 or 10;
+                light.range = shadowed ? 9.5f : 11f;
                 light.intensity = 3f;
-                light.shadows = LightShadows.None;
+                light.lightmapBakeType = shadowed ? LightmapBakeType.Mixed : LightmapBakeType.Realtime;
+                light.shadows = shadowed ? LightShadows.Soft : LightShadows.None;
+                count++;
             }
         }
     }

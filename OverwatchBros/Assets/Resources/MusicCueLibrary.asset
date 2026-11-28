@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3ddbd0bada1a4e04cbfa832269874799, type: 3}
+  m_Name: MusicCueLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::MusicCueLibrary
+  timing: {fileID: 4900000, guid: 5041e473e09453945abf014906f2910e, type: 3}
+  tracks:
+  - id: Bros Overwatch Theme_@original__Bros Overwatch Theme_AI_Arcade_AMBIENT.mp3
+    label: '@original  Bros Overwatch Theme AI Arcade AMBIENT'
+    clip: {fileID: 8300000, guid: 89e30e3032eb537458d09530e700d888, type: 3}
+  - id: Bros Overwatch Theme_AI_Arcade.mp3
+    label: AI Arcade
+    clip: {fileID: 8300000, guid: 12e8b58a49bf80d439eefbf6d29d337d, type: 3}
+  - id: Bros Overwatch Theme_AI_Arcade__Ambient.mp3
+    label: AI Arcade  Ambient
+    clip: {fileID: 8300000, guid: 5c63e8090c695b348a1bd14a36b5bc28, type: 3}
+  - id: Bros Overwatch Theme_AI_Electronic.mp3
+    label: AI Electronic
+    clip: {fileID: 8300000, guid: d8efa50bd9f70e044a84531197cccea8, type: 3}
+  - id: Bros Overwatch Theme_Breakcore Jungle.mp3
+    label: Breakcore Jungle
+    clip: {fileID: 8300000, guid: 745d05c56073f3846884562a2ccf4584, type: 3}
+  - id: Bros Overwatch Theme_Creed.mp3
+    label: Creed
+    clip: {fileID: 8300000, guid: 9bcf7992ea666bb47b5f0e944b60cb36, type: 3}
+  - id: Bros Overwatch Theme_Creed___NO VOCALS.mp3
+    label: Creed   NO VOCALS
+    clip: {fileID: 8300000, guid: 409557b364190bc43b58384ec305c59f, type: 3}
+  - id: Bros Overwatch Theme_East Coast Hip Hop.mp3
+    label: East Coast Hip Hop
+    clip: {fileID: 8300000, guid: f03cff1e401eccf47bde422257a381fd, type: 3}
+  - id: Bros Overwatch Theme_Neurofunk.mp3
+    label: Neurofunk
+    clip: {fileID: 8300000, guid: ea1e338af9f9556449c6ccee8a296df6, type: 3}

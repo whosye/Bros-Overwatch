@@ -44,9 +44,11 @@ echo.
 start "" /b /wait "%UNITY_EXE%" -batchmode -quit -projectPath "%PROJECT%" -buildTarget StandaloneWindows64 -executeMethod MenuPlaytest.BuildGame -brosBuildOutput "%OUTPUT%" -logFile "%BUILD_LOG%"
 if errorlevel 1 goto :buildFailed
 if not exist "%OUTPUT%\OverwatchBros.exe" goto :buildFailed
+if not exist "%OUTPUT%\OverwatchBros.exe.build.json" goto :buildFailed
 
 echo.
 echo SUCCESS: "%OUTPUT%\OverwatchBros.exe"
+echo Verified inputs: "%OUTPUT%\OverwatchBros.exe.build.json"
 echo To share the game, copy the entire "compiled game" folder.
 if /i not "%~1"=="--no-pause" pause
 exit /b 0

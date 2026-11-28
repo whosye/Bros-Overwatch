@@ -5,7 +5,7 @@ using UnityEngine;
 //  - ProceduralSfx a Fx nove zvuky v menu vubec nespusti (Locked),
 //  - pri navratu do menu (a pak 10x za s) se zastavi vse, co jeste dohrava: jednorazove zvuky (SFX_..., hlasky,
 //    pisnicka rolby...) se utnou. Smycky (ambient mapy, hudba menu) nechava - ty si ridi jejich skripty samy.
-// Hudba menu (MenuMusic) je vyjimka.
+// Hudbu spravovanou MenuMusic a AdaptiveMusic nechavame bezet podle jejich vlastniho stavu.
 public static class GameAudioLock
 {
     // V menu (hra bezi, ale nejsme pripojeni / prave se odpojujeme).
@@ -46,7 +46,9 @@ public static class GameAudioLock
     }
 
     static bool IsMenuAudio(AudioSource source) =>
-        source.GetComponentInParent<MenuMusic>() != null || source.GetComponentInParent<MenuMusicDsp>() != null;
+        source.GetComponentInParent<MenuMusic>() != null ||
+        source.GetComponentInParent<MenuMusicDsp>() != null ||
+        source.GetComponentInParent<AdaptiveMusic>() != null;
 
     class Runner : MonoBehaviour
     {

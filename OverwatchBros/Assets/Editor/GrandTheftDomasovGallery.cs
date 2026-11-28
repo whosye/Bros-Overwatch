@@ -55,6 +55,7 @@ public static class GrandTheftDomasovGallery
                 if (tunel == null) continue;
                 if (tunel.Find(OldMarker) != null) RemoveOld(root.transform, tunel);
                 if (tunel.Find(Marker) == null) Build(root.transform, tunel);
+                FixLegacyLights(root.transform);
                 if (tunel.Find(Marker) != null && tunel.Find(ExtraMarker) == null) AddExtraPosters(root.transform, tunel);
                 if (tunel.Find(Marker) != null && tunel.Find(MusicMarker) == null) AddMusic(root.transform, tunel);
                 if (tunel.Find(Marker) != null && tunel.Find(RampageMarker) == null) AddRampage(root.transform, tunel);
@@ -168,7 +169,7 @@ public static class GrandTheftDomasovGallery
         Lamp(lights, "Pruchod", new Vector3(3.2f, Ceil, zc), new Color(1f, 0.82f, 0.6f), 2.2f, 6f);
         Lamp(lights, "Galerie_1", new Vector3(7.9f, Ceil, zc), new Color(1f, 0.88f, 0.92f), 2.6f, 9f);
         Lamp(lights, "Galerie_2", new Vector3(11.7f, Ceil, zc), new Color(1f, 0.88f, 0.92f), 2.6f, 9f);
-        PointLight(lights, "Neon_Ruzova", new Vector3(9.8f, -1.2f, zc), new Color(1f, 0.3f, 0.75f), 1.4f, 8f);
+        Downlight(lights, "Neon_Ruzova", new Vector3(9.8f, -1.2f, zc), new Color(1f, 0.3f, 0.75f), 1.4f, 8f);
 
         Undo.CollapseUndoOperations(group);
         EditorSceneManager.MarkSceneDirty(map.gameObject.scene);
@@ -381,21 +382,44 @@ public static class GrandTheftDomasovGallery
     static void Lamp(Transform parent, string name, Vector3 ceilingPoint, Color color, float intensity, float range)
     {
         Box(parent, "Lampa_" + name, ceilingPoint + new Vector3(0, -0.06f, 0), new Vector3(0.5f, 0.08f, 0.25f), lampMat, false);
-        PointLight(parent, "Svetlo_" + name, ceilingPoint + new Vector3(0, -0.4f, 0), color, intensity, range);
+        Downlight(parent, "Svetlo_" + name, ceilingPoint + new Vector3(0, -0.4f, 0), color, intensity, range);
     }
 
-    static void PointLight(Transform parent, string name, Vector3 p, Color color, float intensity, float range)
+    static void Downlight(Transform parent, string name, Vector3 p, Color color, float intensity, float range)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
         go.transform.localPosition = p;
         var light = go.AddComponent<Light>();
-        light.type = LightType.Point;
+        AimIntoGallery(light);
         light.color = color;
         light.intensity = intensity;
         light.range = range;
         light.shadows = LightShadows.None;
         light.lightmapBakeType = LightmapBakeType.Realtime;
+    }
+
+    static void FixLegacyLights(Transform map)
+    {
+        var lights = map.Find(RootName + "/Svetla");
+        if (lights == null) return;
+        foreach (var name in new[] { "Neon_Ruzova", "Svetlo_Pruchod", "Svetlo_Galerie_1", "Svetlo_Galerie_2" })
+        {
+            var light = lights.Find(name)?.GetComponent<Light>();
+            if (light == null || light.type != LightType.Point) continue;
+            Undo.RecordObjects(new Object[] { light, light.transform }, "Svetla GTA galerie");
+            AimIntoGallery(light);
+            EditorSceneManager.MarkSceneDirty(map.gameObject.scene);
+        }
+    }
+
+    static void AimIntoGallery(Light light)
+    {
+        // A downward cone keeps the ceiling and the cottage above it out of the light.
+        light.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        light.type = LightType.Spot;
+        light.spotAngle = 150f;
+        light.innerSpotAngle = 120f;
     }
 
     // ---------------- materialy ----------------

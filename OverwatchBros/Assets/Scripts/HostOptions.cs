@@ -7,5 +7,10 @@ public static class HostOptions
     public static int Mode { get{ int mode=PlayerPrefs.GetInt("host.mode",0); return mode==MatchManager.ModeAttack||mode==MatchManager.ModePush?mode:MatchManager.ModeDeathmatch; } set=>PlayerPrefs.SetInt("host.mode",value); }
     public static int Kills { get=>Mathf.Clamp(PlayerPrefs.GetInt("host.kills",30),1,100); set=>PlayerPrefs.SetInt("host.kills",Mathf.Clamp(value,1,100)); }
     public static int CaptureSeconds { get=>Mathf.Clamp(PlayerPrefs.GetInt("host.capture",20),5,120); set=>PlayerPrefs.SetInt("host.capture",Mathf.Clamp(value,5,120)); }
+    public static int AttackMatchLimit
+    {
+        get => MatchManager.ClampAttackLimit(PlayerPrefs.GetInt("host.attackMatchLimit", 0));
+        set => PlayerPrefs.SetInt("host.attackMatchLimit", MatchManager.ClampAttackLimit(value));
+    }
     public static bool ApplyOnSpawn;
 }

@@ -84,7 +84,7 @@ public partial class MatchManager
 
     void ServerAdvanceCapturedPoint(int next)
     {
-        timer += pointIndex.Value<2 ? BonusSeconds : LateBonusSeconds;
+        if (!HasAttackLimit) timer += pointIndex.Value<2 ? BonusSeconds : LateBonusSeconds;
         if (roundPhase.Value==RoundOvertime) roundPhase.Value=RoundAttack;
         overtimeEmpty=0;
         float film=ServerStartCutscene(next);

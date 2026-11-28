@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // Hudba galerie Grand Theft Domasov (podzemi pod tunelem): naplno v mistnosti a chodbicce k ni, v hlavni chodbe
-// u vchodu slabe a tlumene (jako za zdi), jinde ani nad zemi neni slyset (pak je pozastavena a pokracuje, kde skoncila).
+// u vchodu slabe a tlumene (jako za zdi), jinde ani nad zemi neni slyset.
 // S hudbou Pavoukova workshopu (TunnelWorkshop) se nepere: v galerii workshop ztichne (Inside01), v chodbe ma
 // prednost workshop - cim bliz jeho dverim, tim min je slyset galerie.
 // Souradnice jsou mistni vuci objektu galerie (rodic tohoto objektu = GrandTheftDomasov), ne vuci objektu Hudba.
@@ -25,6 +25,7 @@ public class GalleryMusic : MonoBehaviour
     TunnelWorkshop workshop;
     bool searchedWorkshop;
     float nextFind, blend, cutoff = 22000f;
+    readonly SharedWorldAudio playback = new SharedWorldAudio();
 
     // Galerie a workshop ve stejne mape (spolecny rodic) - kazdy najde toho druheho.
     public static T FindInMap<T>(Transform from) where T : Component
@@ -76,7 +77,12 @@ public class GalleryMusic : MonoBehaviour
         if (filter != null) filter.cutoffFrequency = cutoff;
         source.volume = blend * volume;
 
-        if (blend > 0.001f) { if (!source.isPlaying) source.Play(); }
-        else if (source.isPlaying) source.Pause();
+        playback.Update(source, blend > 0.001f);
+    }
+
+    void OnDisable()
+    {
+        playback.Stop(source);
+        blend = Inside01 = 0f;
     }
 }

@@ -208,6 +208,7 @@ public partial class PotgIntro : MonoBehaviour
             BuildScene();
         BuildCamera();
         climax = SceneClimax();   // zpomaleni ve vrcholu scenky
+        BuildSceneClock();
 
         running = true;
         Animate(0f);
@@ -466,7 +467,7 @@ public partial class PotgIntro : MonoBehaviour
         StepClock();   // cas scenky (ve vrcholu zpomali)
         Animate(time);
 
-        if (preview && time > sceneLength + 0.6f)
+        if (preview && Time.unscaledTime - sceneStart >= PotgUI.IntroSeconds)
         {
             preview = false;
             End();

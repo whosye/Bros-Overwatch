@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#131b27">
+  <title>Hudební editor · Bros Overwatch</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div><p>BROS OVERWATCH</p><h1>Hudební editor</h1></div>
+    </div>
+    <div class="actions">
+      <span id="save-state" class="save-state" role="status"></span>
+      <button id="import">Načíst JSON</button><button id="export">Exportovat JSON</button>
+      <button id="save" class="primary" disabled>Uložit do hry</button>
+    </div>
+  </header>
+  <main>
+    <aside class="cues" aria-label="Události hry">
+      <div class="side-head"><h2>Události hry</h2><span id="cue-count"></span></div>
+      <div id="cue-list"></div>
+    </aside>
+    <div class="workspace">
+      <section class="trackbar" aria-label="Soundtrack">
+        <div class="track-label"><label for="track">Verze soundtracku</label><select id="track"></select></div>
+        <div class="actions">
+          <button id="refresh" title="Načíst nové soubory ze složky">Obnovit složku</button>
+          <button id="upload">Nová verze</button>
+          <button id="upload-source" class="preview" title="Přidat audio do vybrané verze soundtracku">Přidat stopu</button>
+        </div>
+      </section>
+      <details class="panel match-preview" id="match-preview">
+        <summary>Simulace hudby v zápase</summary>
+        <p>Používá i neuložené úpravy. Kliknutím na fázi uslyšíš i poslední 4 sekundy před ní. Délky odehrané akce jsou ukázkové.</p>
+        <div class="actions">
+          <label>Režim <select id="match-mode"></select></label>
+          <label>Music kit hráče s POTG <select id="match-potg-kit"></select></label>
+        </div>
+        <div class="actions match-transport">
+          <button id="match-play" class="preview" disabled>▶ Od začátku</button>
+          <button id="match-stop" disabled>■ Stop</button>
+          <output id="match-clock">0:00.000</output>
+          <span id="match-status" role="status"></span>
+        </div>
+        <ol id="match-steps" aria-label="Fáze zápasu"></ol>
+      </details>
+      <section class="wave-panel" aria-label="Časová osa">
+        <div class="wave-head">
+          <div><h2 id="cue-title">Hlavní menu</h2><p id="cue-description"></p></div>
+          <div class="actions zoom" aria-label="Přiblížení">
+            <button id="zoom-out" title="Oddálit" aria-label="Oddálit">−</button><button id="zoom-in" title="Přiblížit" aria-label="Přiblížit">+</button>
+            <button id="zoom-cue">Na úsek</button><button id="zoom-all">Celá stopa</button>
+          </div>
+        </div>
+        <div class="source-row">
+          <label for="cue-source">Stopa pro tuto událost</label>
+          <select id="cue-source"></select>
+        </div>
+        <div class="wave">
+          <canvas id="waveform" aria-label="Průběh skladby. Klikni pro posun playheadu nebo táhni značky."></canvas>
+          <p id="wave-message" role="status">Načítám stopu…</p>
+        </div>
+        <input id="pan" type="range" min="0" max="1" step=".001" value="0" aria-label="Posun časové osy">
+        <div class="transport">
+          <div class="actions">
+            <button id="play" title="Mezerník">▶ Přehrát stopu</button>
+            <button id="stop">■ Stop</button>
+            <button id="preview" class="preview">▶ Náhled s efekty</button>
+          </div>
+          <div class="clock"><input id="playhead" type="number" step=".001" min="0" aria-label="Pozice playheadu v sekundách"><output id="timecode">0:00.000</output><span id="total"></span></div>
+        </div>
+        <p id="preview-mode" class="preview-mode"></p>
+      </section>
+      <section class="panel game-timing" id="game-timing" aria-labelledby="game-timing-title">
+        <div class="section-head">
+          <h2 id="game-timing-title">Časování ve hře</h2>
+          <select id="game-timing-variant" aria-label="Varianta herního přechodu" hidden></select>
+        </div>
+        <p id="game-timing-description" role="status">Načítám časy z projektu…</p>
+        <label id="game-timing-plan" class="inline" hidden>Čas útočníků na bodu v prodloužení (s)
+          <input id="game-timing-active" type="number" min="0" step=".1" inputmode="decimal">
+        </label>
+        <ul class="game-timing-marks" id="game-timing-marks" aria-label="Okamžiky přechodu"></ul>
+        <div class="actions">
+          <output id="game-timing-length" aria-live="polite"></output>
+          <button id="fit-game-timing" hidden>Nastavit konec podle hry</button>
+        </div>
+        <p id="game-timing-sync" hidden></p>
+      </section>
+      <section class="panel" aria-labelledby="copy-cue-title">
+        <div class="section-head">
+          <h2 id="copy-cue-title">Převzít z jiné události</h2>
+          <select id="copy-cue-from" aria-label="Zdrojová herní událost"></select>
+        </div>
+        <div class="actions copy-cue-actions">
+          <button id="copy-cue-timing" disabled>Časování</button>
+          <button id="copy-cue-effects" disabled>Efekty</button>
+          <button id="copy-cue-both" disabled>Časování i efekty</button>
+        </div>
+        <p id="copy-cue-status" class="status" role="status"></p>
+      </section>
+      <div class="below">
+        <section class="panel" aria-labelledby="range-title">
+          <div class="section-head"><h2 id="range-title">Časování</h2>
+            <select id="scope" aria-label="Kde se časování uloží"><option value="shared">Sdílené</option><option value="version">Tato verze</option></select>
+          </div>
+          <p id="inheritance"></p>
+          <div class="actions" id="cue-actions"><button id="add-cue" class="primary">Nastavit úsek</button><button id="remove-cue">Smazat úsek</button><button id="reset-cue">Použít sdílený</button><button id="match-menu" hidden>Převzít stopu a rozsah menu</button></div>
+          <div id="range-fields" class="form-grid">
+            <label>Start (s)<input id="start" type="number" min="0" step=".001"></label>
+            <label>Konec (s)<input id="end" type="number" min="0" step=".001"></label>
+            <label>Fade in (s)<input id="fadeIn" type="number" min="0" step=".001"></label>
+            <label>Fade out (s)<input id="fadeOut" type="number" min="0" step=".001"></label>
+            <label class="inline"><input id="loop" type="checkbox"> Přehrávat ve smyčce</label>
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="effects-title">
+          <h2 id="effects-title">Efekty</h2>
+          <p id="effect-hint">Časy efektů se počítají od začátku úseku.</p>
+          <p id="effect-restart" hidden>Pro nastavení fade efektů ulož změny a znovu spusť editor.</p>
+          <div class="effect-list">
+            <section class="effect-card effect-lowpass" aria-labelledby="lowpass-title">
+              <div class="section-head">
+                <h3 id="lowpass-title">Tlumení</h3>
+                <button id="add-lowpass">Přidat tlumení</button>
+                <div class="actions">
+                  <button id="preview-lowpass" aria-label="Poslechnout od začátku tlumení" hidden>▶ Poslechnout</button>
+                  <button id="remove-lowpass" hidden>Odebrat tlumení</button>
+                </div>
+              </div>
+              <div id="fields-lowpass" class="form-grid" hidden></div>
+            </section>
+            <section class="effect-card effect-echo" aria-labelledby="echo-title">
+              <div class="section-head">
+                <h3 id="echo-title">Ozvěna</h3>
+                <button id="add-echo">Přidat ozvěnu</button>
+                <div class="actions">
+                  <button id="preview-echo" aria-label="Poslechnout od začátku ozvěny" hidden>▶ Poslechnout</button>
+                  <button id="remove-echo" hidden>Odebrat ozvěnu</button>
+                </div>
+              </div>
+              <div id="fields-echo" class="form-grid" hidden></div>
+            </section>
+          </div>
+        </section>
+      </div>
+      <details class="version-tools">
+        <summary>Časování jednotlivých verzí</summary>
+        <div class="actions">
+          <label class="inline"><input id="use-shared" type="checkbox"> Dědit sdílené časování</label>
+          <select id="copy-from" aria-label="Zdroj časování"></select>
+          <button id="copy">Zkopírovat do této verze</button>
+        </div>
+      </details>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </div>
+  </main>
+  <input id="audio-file" type="file" accept=".wav,.mp3,.ogg,.aif,.aiff" hidden>
+  <input id="json-file" type="file" accept=".json,application/json" hidden>
+</body>
+</html>

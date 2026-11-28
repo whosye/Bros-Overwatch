@@ -41,6 +41,8 @@ public partial class MatchManager
     const float SetupSeconds = 20f;
     const float UnlockNextSeconds = 10f;
     const float AttackSeconds = 180f;
+    public const int AttackLimitStep = 30;
+    public const int MaxAttackLimit = 1800;
     const float BonusSeconds = 120f;
     const float LateBonusSeconds = 90f;
     const float IntermissionSeconds = 8f;
@@ -56,6 +58,22 @@ public partial class MatchManager
 
     public NetworkVariable<int> gameMode = new NetworkVariable<int>(ModeDeathmatch);
     public NetworkVariable<int> captureSeconds = new NetworkVariable<int>(20);
+    public readonly NetworkVariable<int> attackMatchLimit = new NetworkVariable<int>();
+    bool HasAttackLimit => attackMatchLimit.Value > 0;
+    float InitialAttackSeconds => HasAttackLimit ? attackMatchLimit.Value * 0.5f : AttackSeconds;
+
+    public static int ClampAttackLimit(int seconds) =>
+        Mathf.Clamp(seconds / AttackLimitStep * AttackLimitStep, 0, MaxAttackLimit);
+
+    public static string AttackLimitLabel(int seconds) =>
+        seconds == 0 ? "Klasická" : Clock(seconds);
+
+    public void SetAttackMatchLimit(int seconds)
+    {
+        if (!IsServer || !IsLobby || !IsAttackMode) return;
+        attackMatchLimit.Value = ClampAttackLimit(seconds);
+        HostOptions.AttackMatchLimit = attackMatchLimit.Value;
+    }
     public NetworkVariable<int> pointIndex = new NetworkVariable<int>(0);
     public NetworkVariable<int> pointState = new NetworkVariable<int>(StateLocked);
     public NetworkVariable<Vector3> pointPosition = new NetworkVariable<Vector3>();
@@ -199,7 +217,7 @@ public partial class MatchManager
         roundKind.Value = KindFirst;
         timeBank[0] = timeBank[1] = 0f;
         attackTeam.Value = 0;
-        ServerStartRound(AttackSeconds);
+        ServerStartRound(InitialAttackSeconds);
     }
 
     void ServerStartRound(float attackSeconds)
@@ -336,7 +354,12 @@ public partial class MatchManager
         if (timer <= 0f)
         {
             // Prodlouzeni: hraje se dal, dokud jsou utocnici na bode.
-            if (attackers > 0)
+            if (HasAttackLimit)
+            {
+                ServerEndRound(pointIndex.Value, progress.Value);
+                return;
+            }
+            else if (attackers > 0)
             {
                 overtimeEmpty = 0f;
                 if (roundPhase.Value != RoundOvertime) roundPhase.Value = RoundOvertime;
@@ -445,6 +468,7 @@ public partial class MatchManager
         cutsceneTeleportAt = -1f;
         ServerPresentCapture(CapturePresentationState.NextPoint,attackTeam.Value,pointIndex.Value,pointIndex.Value,
             1.8f,CaptureAction.CutsceneTeleport,.65f);
+        capturePauseUntil.Value = 0;
     }
 
     void ServerPointCaptured()
@@ -492,7 +516,7 @@ public partial class MatchManager
             firstTime.Value = timeBank[team];
             RoundOverClientRpc($"KONEC {round.Value}. KOLA",
                 $"{TeamName(team)}: {PointsWord(pointsTaken)}{bankText}  ·  výměna stran", team);
-            ServerQueueRound(other, KindSecond, round.Value == 1 ? AttackSeconds : timeBank[other]);
+            ServerQueueRound(other, KindSecond, round.Value == 1 ? InitialAttackSeconds : timeBank[other]);
             return;
         }
 
@@ -514,6 +538,8 @@ public partial class MatchManager
             else EndMatch(-1);
             return;
         }
+
+        if (HasAttackLimit) { EndMatch(-1); return; }
 
         // oba dobyli vsechno: kola navic s casovou bankou
         bool bankOther = timeBank[other] >= MinBankSeconds, bankAttack = timeBank[team] >= MinBankSeconds;

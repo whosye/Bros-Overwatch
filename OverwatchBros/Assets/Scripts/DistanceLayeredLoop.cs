@@ -14,6 +14,7 @@ public sealed class DistanceLayeredLoop : MonoBehaviour
     [Min(1f)] public float audibleDistance=55f;
     [Min(.01f)] public float transitionSeconds=.18f;
     AudioSource clean,distant;
+    readonly SharedWorldAudio playback = new SharedWorldAudio();
     AudioListener listener;
     bool running;
     float nextListenerSearch;
@@ -71,6 +72,7 @@ public sealed class DistanceLayeredLoop : MonoBehaviour
             if(clip.loadState!=AudioDataLoadState.Loaded) return;
             StartLoop();
         }
+        playback.Update(clean, true, distant);
         clean.transform.localPosition=distant.transform.localPosition=emitterOffset;
         float distance=Vector3.Distance(listener.transform.position,clean.transform.position);
         Vector2 mix=MixAt(distance);
@@ -88,11 +90,6 @@ public sealed class DistanceLayeredLoop : MonoBehaviour
         clean.gameObject.SetActive(true); distant.gameObject.SetActive(true);
         clean.clip=distant.clip=clip;
         clean.volume=distant.volume=0f;
-        double start=AudioSettings.dspTime+.15;
-        double phase=(NetworkManager.Singleton.ServerTime.Time+.15)%clip.length;
-        int sample=Mathf.Clamp((int)(phase*clip.frequency),0,clip.samples-1);
-        clean.timeSamples=distant.timeSamples=sample;
-        clean.PlayScheduled(start); distant.PlayScheduled(start);
         running=true;
     }
 
@@ -129,8 +126,9 @@ public sealed class DistanceLayeredLoop : MonoBehaviour
     void StopLoop()
     {
         if(!running) return;
+        playback.Stop(clean, distant);
         foreach(var source in new[]{clean,distant})
-            if(source!=null) { source.volume=0f; source.Stop(); source.gameObject.SetActive(false); }
+            if(source!=null) { source.volume=0f; source.gameObject.SetActive(false); }
         running=false;
     }
     void OnDisable() { StopLoop(); listener=null; nextListenerSearch=0f; }

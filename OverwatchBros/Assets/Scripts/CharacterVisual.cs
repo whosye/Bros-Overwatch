@@ -1067,7 +1067,7 @@ public class CharacterVisual : MonoBehaviour
             target[Walk] = 1f;
             rate[Walk] = Mathf.Clamp(smoothedSpeed / 1.8f, 0.6f, 2f);
         }
-        else if (smoothedSpeed < 6.6f)
+        else if (smoothedSpeed < 6.6f && smoothedForward <= 0.5f)
         {
             target[Jog] = 1f;
             rate[Jog] = Mathf.Clamp(smoothedSpeed / 4.2f, 0.6f, 1.8f);
@@ -1255,9 +1255,11 @@ public class CharacterVisual : MonoBehaviour
         Vector3 flat = new Vector3(delta.x, 0f, delta.z);
         float side = flat.sqrMagnitude > 1e-8f && delta.magnitude <= 3f ? Vector3.Dot(flat.normalized, transform.right) : 0f;
         smoothedSide = Mathf.Lerp(smoothedSide, side, 1f - Mathf.Exp(-8f * dt));
+        float forward = flat.sqrMagnitude > 1e-8f && delta.magnitude <= 3f ? Vector3.Dot(flat.normalized, transform.forward) : 0f;
+        smoothedForward = Mathf.Lerp(smoothedForward, forward, 1f - Mathf.Exp(-8f * dt));
     }
 
-    float smoothedSide, verticalSpeed;
+    float smoothedSide, smoothedForward, verticalSpeed;
 
     // ---------------- odraz a dopad (jednorazove klipy v pohybu) ----------------
     const float JumpStartMax = 0.45f;   // jak dlouho se prehrava odraz (pak smycka ve vzduchu)

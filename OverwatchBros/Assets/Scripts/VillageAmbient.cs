@@ -12,6 +12,7 @@ public class VillageAmbient : MonoBehaviour
     readonly AudioSource[] sources = new AudioSource[8];
     readonly double[] starts = new double[8];
     readonly double[] ends = new double[8];
+    readonly double[] envelopeStarts = new double[8];
     readonly double[] nextStarts = new double[4];
     readonly int[] nextVoices = new int[4];
     readonly float[] distanceGains = new float[4];
@@ -69,7 +70,7 @@ public class VillageAmbient : MonoBehaviour
         var network = NetworkManager.Singleton;
         var match = MatchManager.Instance;
         bool playing = clip != null && clip.length > 1f && network != null && network.IsClient &&
-            network.IsListening && match != null && match.IsSpawned && !match.IsOver;
+            network.IsListening && network.IsConnectedClient && match != null && match.IsSpawned && !match.IsOver;
         matchFade = Mathf.MoveTowards(matchFade, playing ? 1f : 0f, Time.unscaledDeltaTime);
         if (!playing && matchFade <= 0f) { if (running) StopPlayback(); return; }
         if (clip == null) return;
@@ -77,11 +78,21 @@ public class VillageAmbient : MonoBehaviour
         if (!running && playing)
         {
             running = true;
+            double start = now + 0.2;
+            double phaseTime = network.ServerTime.Time + 0.2;
+            double cycle = clip.length - Crossfade;
             for (int emitter = 0; emitter < 4; emitter++)
             {
                 nextVoices[emitter] = 0;
-                nextStarts[emitter] = now + 0.2;
-                ScheduleNext(emitter, clip.length * emitter * 0.21f);
+                float phase = (float)SharedWorldAudio.Phase(phaseTime + cycle * emitter * 0.21, cycle);
+                // A late join during a crossfade needs both halves of the overlap.
+                if (phase < Crossfade)
+                {
+                    nextStarts[emitter] = start;
+                    ScheduleNext(emitter, (float)cycle + phase);
+                }
+                nextStarts[emitter] = start;
+                ScheduleNext(emitter, phase);
             }
         }
         for (int emitter = 0; emitter < 4; emitter++)
@@ -103,7 +114,7 @@ public class VillageAmbient : MonoBehaviour
         {
             sources[i].minDistance = minDistance;
             sources[i].maxDistance = Mathf.Max(minDistance + 1f, maxDistance);
-            float envelope = Mathf.Min(Mathf.Clamp01((float)(now - starts[i]) / Crossfade),
+            float envelope = Mathf.Min(Mathf.Clamp01((float)(now - envelopeStarts[i]) / Crossfade),
                 Mathf.Clamp01((float)(ends[i] - now) / Crossfade));
             sources[i].volume = Mathf.Clamp01(GameSettings.AmbientVolume * volumeBoost * distanceGains[i / 2] * normalization) * matchFade * envelope;
         }
@@ -115,6 +126,7 @@ public class VillageAmbient : MonoBehaviour
         sources[i].clip = clip;
         sources[i].time = offset;
         starts[i] = nextStarts[emitter];
+        envelopeStarts[i] = starts[i] - offset;
         ends[i] = starts[i] + clip.length - offset;
         sources[i].PlayScheduled(starts[i]);
         nextStarts[emitter] = ends[i] - Crossfade;

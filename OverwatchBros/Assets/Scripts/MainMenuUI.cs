@@ -12,6 +12,7 @@ public partial class MainMenuUI
     public string Page { get; private set; }="Home";
     GameObject home,host,profile,smallLogo;
     readonly ServerBrowserUI servers=new ServerBrowserUI();
+    readonly SoundtrackPicker soundtrackPicker = new SoundtrackPicker();
     Button nameButton,musicButton;
     TMP_InputField profileName,hostName,serverName;
     TextMeshProUGUI statusText;
@@ -37,6 +38,14 @@ public partial class MainMenuUI
         nameButton=MenuStyle.Button(Root.transform,"",new Vector2(640,470),new Vector2(260,56),OpenProfile,false,25);
         UiKit.SetButtonColor(nameButton,Color.clear);
         musicButton=BuildMusicToggle(Root.transform);
+        var soundtrack = MenuStyle.Button(Root.transform, "", new Vector2(924,470), new Vector2(42,46),
+            () => soundtrackPicker.Open(Root.transform, compact: true), false, 24);
+        soundtrack.name = "SoundtrackDropdown";
+        var chevronLeft = MenuStyle.Box(soundtrack.transform, "ChevronLeft", new Vector2(-4,0), new Vector2(11,2), MenuStyle.Cream);
+        var chevronRight = MenuStyle.Box(soundtrack.transform, "ChevronRight", new Vector2(3,0), new Vector2(11,2), MenuStyle.Cream);
+        chevronLeft.rectTransform.localRotation = Quaternion.Euler(0,0,-40);
+        chevronRight.rectTransform.localRotation = Quaternion.Euler(0,0,40);
+        chevronLeft.raycastTarget = chevronRight.raycastTarget = false;
         statusText=MenuStyle.Text(Root.transform,"MenuStatus","",new Vector2(0,-495),new Vector2(1650,65),25,MenuStyle.Peach,TextAlignmentOptions.Center);
         BuildProfile(); Navigate("Home");
     }
@@ -49,6 +58,7 @@ public partial class MainMenuUI
     }
     public void Navigate(string page)
     {
+        soundtrackPicker.Close();
         Page=page; home.SetActive(page=="Home"); host.SetActive(page=="Host"); smallLogo.SetActive(page!="Home");
         servers.SetVisible(page=="Servers"); profile.SetActive(false); ShowStatus("");
         if(page=="Host") { hostName.SetTextWithoutNotify(PlayerName); RefreshHost(); }
@@ -77,7 +87,7 @@ public partial class MainMenuUI
     {
         if(Root==null||Root.activeSelf==visible)return;
         Root.SetActive(visible);
-        if(!visible) { LanDiscovery.Instance?.StopListening(); profile.SetActive(false); }
+        if(!visible) { soundtrackPicker.Close(); LanDiscovery.Instance?.StopListening(); profile.SetActive(false); }
         else { Cursor.lockState=CursorLockMode.None; servers.SetVisible(Page=="Servers",true); }
     }
     public void ShowStatus(string value) { if(statusText!=null)statusText.text=value??""; }
@@ -88,6 +98,7 @@ public partial class MainMenuUI
         servers.Tick();
         if(!settingsOpen&&Keyboard.current!=null&&Keyboard.current.escapeKey.wasPressedThisFrame)
         {
+            if(soundtrackPicker.IsOpen) { soundtrackPicker.Close(); return; }
             if(servers.CloseModal())return;
             if(profile.activeSelf)profile.SetActive(false);
             else if(Page!="Home")Navigate("Home");

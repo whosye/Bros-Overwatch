@@ -312,7 +312,7 @@ public class PotgRecorder : NetworkBehaviour
     // Zaznam se posila po kouscich (jeden za snimek hry), at se nezahlti sit.
     IEnumerator SendClip(byte[] data, int heroIndex)
     {
-        BeginClipServerRpc(data.Length, heroIndex);
+        BeginClipServerRpc(data.Length, heroIndex, MusicCueLibrary.Selection.id);
         for (int offset = 0; offset < data.Length; offset += ChunkBytes)
         {
             var chunk = new byte[Mathf.Min(ChunkBytes, data.Length - offset)];
@@ -323,7 +323,7 @@ public class PotgRecorder : NetworkBehaviour
     }
 
     [ServerRpc]
-    void BeginClipServerRpc(int totalBytes, int heroIndex)
+    void BeginClipServerRpc(int totalBytes, int heroIndex, string soundtrackId)
     {
         var match = MatchManager.Instance;
         if (match == null || !match.IsOver || totalBytes <= 0 || totalBytes > MaxClipBytes) return;
@@ -332,17 +332,18 @@ public class PotgRecorder : NetworkBehaviour
         serverExpected = totalBytes;
         serverReceived = 0;
         ServerLastProgress = Time.unscaledTime;
-        BeginClipClientRpc(totalBytes, ServerBestCategory, heroIndex);
+        var soundtrack = MusicCueLibrary.FindSoundtrack(soundtrackId);
+        BeginClipClientRpc(totalBytes, ServerBestCategory, heroIndex, soundtrack.id);
     }
 
     [ClientRpc]
-    void BeginClipClientRpc(int totalBytes, int category, int heroIndex)
+    void BeginClipClientRpc(int totalBytes, int category, int heroIndex, string soundtrackId)
     {
         var team = GetComponent<PlayerTeam>();
         if (heroIndex < 0 && hero != null) heroIndex = hero.heroId.Value;
         var clipHero = HeroRegistry.Get(heroIndex);
         PotgUI.Begin(hero != null ? hero.DisplayName : "?", clipHero != null ? clipHero.heroName : "",
-            team != null ? team.teamId.Value : 0, totalBytes, CategoryName(category), heroIndex);
+            team != null ? team.teamId.Value : 0, totalBytes, CategoryName(category), heroIndex, soundtrackId);
     }
 
     [ServerRpc]

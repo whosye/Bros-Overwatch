@@ -56,6 +56,13 @@ public sealed class CollectedAudioBank : ScriptableObject
         return clips[index];
     }
 
+    public static AudioClip SharedLoop(string id)
+    {
+        EnsureLoaded();
+        return !string.IsNullOrEmpty(id) && lookup.TryGetValue(id, out var clips) && clips.Length > 0
+            ? clips[0] : null;
+    }
+
     // Replay and networked movement use the already chosen variant, not a new random draw.
     public static AudioClip Find(string name)
     {

@@ -46,13 +46,17 @@ public static class MenuPlaytest
                 throw new ArgumentException("-brosBuildOutput requires an output directory.");
             executable = Path.Combine(Path.GetFullPath(args[++i]), "OverwatchBros.exe");
         }
+        var scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
+        if (scenes.Length == 0) throw new InvalidOperationException("V nastavení buildu není povolená žádná scéna.");
         Directory.CreateDirectory(Path.GetDirectoryName(executable));
+        if (File.Exists(executable + ".build.json")) File.Delete(executable + ".build.json");
         MenuTypography.EnsureFonts();
         var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
-            scenes=new[]{"Assets/Scenes/SampleScene.unity"},
+            scenes=scenes,
             locationPathName=executable,
-            target=BuildTarget.StandaloneWindows64, options=BuildOptions.CompressWithLz4
+            target=BuildTarget.StandaloneWindows64,
+            options=BuildOptions.CompressWithLz4 | BuildOptions.CleanBuildCache | BuildOptions.DetailedBuildReport
         });
         if(report.summary.result!=BuildResult.Succeeded)throw new Exception("Game build failed: "+report.summary.result);
         Debug.Log("[Menu test] Release build PASS");

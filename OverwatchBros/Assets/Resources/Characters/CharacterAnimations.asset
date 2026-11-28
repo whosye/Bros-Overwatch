@@ -16,12 +16,37 @@ MonoBehaviour:
   walk: {fileID: -7003542030617561338, guid: dbf30b503a372934488116106c86d3d7, type: 3}
   jog: {fileID: -8815886378510225334, guid: dbf30b503a372934488116106c86d3d7, type: 3}
   sprint: {fileID: -4950333804767787469, guid: dbf30b503a372934488116106c86d3d7, type: 3}
+  runUpright: 0
   jump: {fileID: -3659967873887649963, guid: dbf30b503a372934488116106c86d3d7, type: 3}
   death: {fileID: 3532616527226485280, guid: dbf30b503a372934488116106c86d3d7, type: 3}
   meleeAttack: {fileID: -2807887025256620907, guid: dbf30b503a372934488116106c86d3d7, type: 3}
+  meleeFullBody: 0
   shoot: {fileID: 2564068224262579217, guid: dbf30b503a372934488116106c86d3d7, type: 3}
+  shootYaw: 0
+  shootHeadYaw: 0
   reload: {fileID: -4628965742493065687, guid: dbf30b503a372934488116106c86d3d7, type: 3}
   blockPose: {fileID: -718454725414175808, guid: dbf30b503a372934488116106c86d3d7, type: 3}
   dashPose: {fileID: 1705686167135224321, guid: dbf30b503a372934488116106c86d3d7, type: 3}
+  ultimate: {fileID: 0}
+  shiftAbility: {fileID: 0}
+  shiftFrom: 0
+  shiftImpact: 0
+  shiftTo: 0
+  rmbAbility: {fileID: 0}
+  eAbility: {fileID: 0}
+  combo1: {fileID: 0}
+  combo2: {fileID: 0}
+  combo3: {fileID: 0}
+  strafeLeft: {fileID: 0}
+  strafeRight: {fileID: 0}
+  crouchWalk: {fileID: 4366774653929184976, guid: dbf30b503a372934488116106c86d3d7, type: 3}
+  crouchHeadPitch: 0
+  jumpStart: {fileID: -1862932125039169580, guid: dbf30b503a372934488116106c86d3d7, type: 3}
+  landIdle: {fileID: 0}
+  landRun: {fileID: 0}
+  climb: {fileID: 0}
+  bowHold: {fileID: 0}
+  bowTilt: 0
   sitIdle: {fileID: -6676812269523803463, guid: dbf30b503a372934488116106c86d3d7, type: 3}
   hitChest: {fileID: -245273357908900549, guid: dbf30b503a372934488116106c86d3d7, type: 3}
+  potgCrouch: {fileID: 0}
