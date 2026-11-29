@@ -702,6 +702,74 @@
           "fadeOut": 0,
           "loop": true,
           "effects": []
+        },
+        {
+          "id": "attack.start",
+          "enabled": true,
+          "start": 43.951,
+          "end": 56.308,
+          "fadeIn": 0,
+          "fadeOut": 4,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "attack.intermission",
+          "enabled": true,
+          "start": 21.947,
+          "end": 35.147,
+          "fadeIn": 2,
+          "fadeOut": 4,
+          "loop": true,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 9.5,
+              "to": 13.178,
+              "fadeIn": 3,
+              "fadeOut": 0,
+              "amount": 500
+            }
+          ]
+        },
+        {
+          "id": "attack.start_next",
+          "enabled": true,
+          "start": 43.951,
+          "end": 56.308,
+          "fadeIn": 0,
+          "fadeOut": 4,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "attack.setup_next",
+          "enabled": true,
+          "start": 21.678,
+          "end": 43.951,
+          "fadeIn": 4,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.results",
+          "enabled": true,
+          "start": 217.971,
+          "end": 240.76,
+          "fadeIn": 3,
+          "fadeOut": 9,
+          "loop": false,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 11.197,
+              "to": 22.789,
+              "fadeIn": 9,
+              "fadeOut": 0,
+              "amount": 200
+            }
+          ]
         }
       ]
     },
