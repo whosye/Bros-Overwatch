@@ -1025,7 +1025,8 @@ public class CharacterVisual : MonoBehaviour
         for (int i = 0; i < StateCount; i++)
         {
             target[i] = 0f;
-            rate[i] = 1f;
+            // Po konci lezeni se poza proline do pohybu z posledniho prehraneho snimku.
+            rate[i] = i == Climb && oneShot != Climb ? 0f : 1f;
         }
 
         if (down)
@@ -1035,7 +1036,6 @@ public class CharacterVisual : MonoBehaviour
         else if (oneShot >= 0)
         {
             target[oneShot] = 1f;   // odraz / dopad / splhani
-            rate[oneShot] = oneShotRate;
         }
         else if (!grounded)
         {
@@ -1090,6 +1090,8 @@ public class CharacterVisual : MonoBehaviour
 
             if (i == Death)
                 stateTimes[i] = Mathf.Min(stateTimes[i], length - 0.02f);
+            else if (i == Climb)
+                stateTimes[i] = Mathf.Min(stateTimes[i], clip.length);
             else
                 stateTimes[i] = Mathf.Repeat(stateTimes[i], length);
 
@@ -1269,26 +1271,24 @@ public class CharacterVisual : MonoBehaviour
     float oneShotUntil, airborneSince;
     bool wasGroundedAnim = true;
 
-    // Splhani na hranu: vytazeni trva ~0,6 s - cely klip se zrychli tak, aby skoncil za ClimbSeconds (dobiha uz nahore).
-    const float ClimbSeconds = 0.9f;
-    float oneShotRate = 1f;
-    bool wasClimbing;
-
     void UpdateOneShots(bool grounded, bool down)
     {
-        bool climbing = !IsGhost && fpc != null && fpc.IsSpawned && fpc.climbing.Value;
-        if (climbing && !wasClimbing && hasClimb && !down)
+        bool climbing = !IsGhost && fpc != null && fpc.IsSpawned &&
+            (fpc.IsOwner ? fpc.IsLedgeClimbing : fpc.climbing.Value);
+        if (climbing && hasClimb && !down)
         {
-            float length = states[Climb].GetAnimationClip().length;
-            StartOneShot(Climb, ClimbSeconds);
-            oneShotRate = Mathf.Max(1f, length / ClimbSeconds);
-            oneShotUntil = Time.time + ClimbSeconds;
+            if (oneShot != Climb)
+            {
+                oneShot = Climb;
+                stateTimes[Climb] = 0f;
+            }
+            wasGroundedAnim = grounded;
+            return;
         }
-        wasClimbing = climbing;
         if (oneShot == Climb)
         {
             wasGroundedAnim = grounded;   // (dopad na hrane se nehraje - konec splhani)
-            if (down || Time.time >= oneShotUntil) oneShot = -1;
+            oneShot = -1;
             return;
         }
 
@@ -1313,7 +1313,6 @@ public class CharacterVisual : MonoBehaviour
     void StartOneShot(int state, float max)
     {
         oneShot = state;
-        oneShotRate = 1f;
         stateTimes[state] = 0f;
         oneShotUntil = Time.time + Mathf.Min(states[state].GetAnimationClip().length, max);
     }

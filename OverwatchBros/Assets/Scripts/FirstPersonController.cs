@@ -183,6 +183,7 @@ public class FirstPersonController : NetworkBehaviour
     // Pasivni schopnosti hrdiny (nastavuje PlayerHero).
     public bool DoubleJump { get; set; }
     public bool LedgeClimb { get; set; }
+    internal bool IsLedgeClimbing => mantling && grappleMantlePath == null;
     public bool WallRide { get; set; }   // Bard: jizda po zdech (jako Lucio)
     bool airJumpUsed;
     bool mantling;
@@ -662,7 +663,7 @@ public class FirstPersonController : NetworkBehaviour
 
         if (!IsOwner) return;
         // vytahovani na hranu (ne hak Kondulice) - vidi ostatni
-        bool climbNow = mantling && grappleMantlePath == null;
+        bool climbNow = IsLedgeClimbing;
         if (IsSpawned && climbing.Value != climbNow) climbing.Value = climbNow;
 
         if (MatchManager.Instance != null && MatchManager.Instance.CaptureCombatPaused)

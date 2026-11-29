@@ -6,8 +6,8 @@ using UnityEngine;
 // Animace z Mixama pro jednotlive hrdiny: FBX staci ulozit do Assets/Models/Animations/Mixamo/<Hrdina>/<Hrdina>_<Policko>.fbx
 // (<Hrdina> = nazev assetu v Resources/Heroes, napr. Viktor, Anna pro Davida; <Policko> = policko sady animaci:
 // Idle, Walk, Jog, Sprint, Jump, Death, MeleeAttack, Shoot, Reload, BlockPose, DashPose, Ultimate, ShiftAbility, RmbAbility, EAbility).
-// Import se nastavi sam (Humanoid, bez materialu, smycky u chuze/behu/klidu) a klip se priradi do sady
-// <Hrdina>_Animations.asset ve stejne slozce; sada se priradi hrdinovi (HeroDefinition.animations), kdyz zadnou nema.
+// Import nastavi Humanoid, materialy a smycky. Automaticke prirazeni vytvori chybejici sadu.
+// Existujici sady se znovu vyplni jen explicitnim prikazem z menu.
 public class MixamoAnimationSetup : AssetPostprocessor
 {
     const string Root = "Assets/Models/Animations/Mixamo";
@@ -76,8 +76,7 @@ public class MixamoAnimationSetup : AssetPostprocessor
             foreach (var path in list)
                 if (InRoot(path))
                 {
-                    EditorApplication.delayCall -= Apply;
-                    EditorApplication.delayCall += Apply;
+                    QueueAutomaticApply();
                     return;
                 }
     }
@@ -100,22 +99,32 @@ public class MixamoAnimationSetup : AssetPostprocessor
         }
     }
 
-    // Po prekompilovani znovu (nove policko sady se jinak nevyplni, kdyz se FBX naimportovalo driv nez skripty).
     [UnityEditor.Callbacks.DidReloadScripts]
-    static void AfterScriptsReload()
+    static void AfterScriptsReload() => QueueAutomaticApply();
+
+    static void QueueAutomaticApply()
     {
-        EditorApplication.delayCall -= Apply;
-        EditorApplication.delayCall += Apply;
+        EditorApplication.delayCall -= ApplyAutomatically;
+        EditorApplication.delayCall += ApplyAutomatically;
     }
 
+    static void ApplyAutomatically() => Apply(assignExisting: false);
+
     [MenuItem("BrosOverwatch/Přiřadit animace z Mixama")]
-    public static void Apply()
+    public static void Apply() => Apply(assignExisting: true);
+
+    static void Apply(bool assignExisting)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode || !AssetDatabase.IsValidFolder(Root)) return;
 
         foreach (string folder in AssetDatabase.GetSubFolders(Root))
         {
             string heroName = Path.GetFileName(folder);
+            string setPath = $"{folder}/{heroName}_Animations.asset";
+            var set = AssetDatabase.LoadAssetAtPath<CharacterAnimSet>(setPath);
+            bool created = set == null;
+            if (!created && !assignExisting) continue;
+
             var clips = new Dictionary<string, AnimationClip>();
             foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { folder }))
             {
@@ -130,9 +139,6 @@ public class MixamoAnimationSetup : AssetPostprocessor
             }
             if (clips.Count == 0) continue;
 
-            string setPath = $"{folder}/{heroName}_Animations.asset";
-            var set = AssetDatabase.LoadAssetAtPath<CharacterAnimSet>(setPath);
-            bool created = set == null;
             if (created) set = ScriptableObject.CreateInstance<CharacterAnimSet>();
 
             bool changed = false;
@@ -182,7 +188,7 @@ public class MixamoAnimationSetup : AssetPostprocessor
         AssetDatabase.SaveAssets();
     }
 
-    // Za behu hry se prirazeni preskakuje (soubory importovane behem hry by zustaly neprirazene) - po skonceni hry znovu.
+    // Po hre se zpracuje pripadny import nove sady, ktery se behem hry preskocil.
     [InitializeOnLoadMethod]
     static void HookPlayMode()
     {
@@ -193,7 +199,6 @@ public class MixamoAnimationSetup : AssetPostprocessor
     static void OnPlayMode(PlayModeStateChange state)
     {
         if (state != PlayModeStateChange.EnteredEditMode) return;
-        EditorApplication.delayCall -= Apply;
-        EditorApplication.delayCall += Apply;
+        QueueAutomaticApply();
     }
 }
