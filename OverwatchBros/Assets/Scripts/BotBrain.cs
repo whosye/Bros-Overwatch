@@ -1887,6 +1887,8 @@ public static class BotNavigation
     // Po prepnuti mapy: sit se postavi znovu (pri dalsim pouziti).
     public static void Invalidate()
     {
+        staticSources = null;
+        dynamicRoots = null;
         nextBuildAttempt = 0f;
         rebuild = null;
         rebuildAgain = false;
@@ -1913,9 +1915,16 @@ public static class BotNavigation
         rebuildAgain = false;
         haveBuilt = false;
         indoorSpots.Clear();
+        staticSources = null;
+        dynamicRoots = null;
     }
 
     // Zdroje site: kolize v rozsahu mapy (bez triggeru, postav hracu, tajnych mist, otevrenych bran).
+    // Kolize mapy se sbiraji jen pri prvni stavbe (sber pres celou mapu trval na hlavnim vlakne ~100 ms a zasekl hru
+    // pri kazdem otevreni brany); pri prestavbe za hry se znovu sbiraji jen brany a sklopne podlahy - jen ty se meni.
+    static List<NavMeshBuildSource> staticSources;
+    static List<Transform> dynamicRoots;
+
     static List<NavMeshBuildSource> CollectBuildSources(bool log)
     {
         // postavy hracu do site nepatri (byly by v ni diry)
@@ -1927,9 +1936,37 @@ public static class BotNavigation
             controllers[i].enabled = false;
         }
 
-        // zdroje: koliznni tvary jen v rozsahu mapy (bez triggeru)
-        var sources = new List<NavMeshBuildSource>();
-        NavMeshBuilder.CollectSources(MapBounds, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
+        var markups = new List<NavMeshBuildMarkup>();
+        if (staticSources == null)
+        {
+            // jednou: vsechny kolize v rozsahu mapy krome bran a sklopnych podlah
+            dynamicRoots = new List<Transform>();
+            foreach (var gate in Object.FindObjectsByType<ZoneGate>(FindObjectsInactive.Include)) dynamicRoots.Add(gate.transform);
+            foreach (var floor in Object.FindObjectsByType<FoldingFloor>(FindObjectsInactive.Include)) dynamicRoots.Add(floor.transform);
+            var all = new List<NavMeshBuildSource>();
+            NavMeshBuilder.CollectSources(MapBounds, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, markups, all);
+            all.RemoveAll(src => src.component is Collider c && (c.GetComponentInParent<ZoneGate>(true) != null || c.GetComponentInParent<FoldingFloor>(true) != null));
+            FilterSources(all, log);
+            staticSources = all;
+        }
+
+        // brany a sklopne podlahy pokazde znovu (otevreni / zavreni, pad podlahy)
+        var dynamic = new List<NavMeshBuildSource>();
+        foreach (var root in dynamicRoots)
+            if (root != null && root.gameObject.activeInHierarchy && MapBounds.Contains(root.position))
+                NavMeshBuilder.CollectSources(root, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, markups, dynamic);
+        FilterSources(dynamic, log);
+        var sources = new List<NavMeshBuildSource>(staticSources.Count + dynamic.Count);
+        sources.AddRange(staticSources);
+        sources.AddRange(dynamic);
+
+        for (int i = 0; i < controllers.Length; i++)
+            if (controllers[i] != null) controllers[i].enabled = states[i];
+        return sources;
+    }
+
+    static void FilterSources(List<NavMeshBuildSource> sources, bool log)
+    {
         sources.RemoveAll(src => src.component is Collider c && c.isTrigger);
         // mista jen pro hrace (tajny tunel): boti o nich nevi
         sources.RemoveAll(src => src.component is Collider c && c.GetComponentInParent<BotNoNav>() != null);
@@ -1957,10 +1994,6 @@ public static class BotNavigation
         }
         if (log && unreadable.Count > 0)
             Debug.Log($"[Boti] Kolize s modelem bez Read/Write (v siti jako kvadr): {string.Join(", ", unreadable)}.");
-
-        for (int i = 0; i < controllers.Length; i++)
-            if (controllers[i] != null) controllers[i].enabled = states[i];
-        return sources;
     }
 
     // Zmena cest za hry (otevrena brana, spadla podlaha): stara sit plati dal a nova se postavi NA POZADI
@@ -1984,7 +2017,7 @@ public static class BotNavigation
             if (op != rebuild) return;   // mezitim jina mapa
             rebuild = null;
             if (!Ready) return;
-            FindIndoorSpots();
+            // (mista uvnitr budov zustanou z prvni stavby - nove hledani kopiruje celou sit a zaseklo by hru)
             if (rebuildAgain) { rebuildAgain = false; Refresh(); }
         };
     }

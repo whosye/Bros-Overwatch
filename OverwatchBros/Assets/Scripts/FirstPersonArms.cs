@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // Ruce v pohledu z prvni osoby: druha kopie modelu postavy u kamery (bez hlavy), jejiz paze se kazdy snimek
@@ -16,6 +17,55 @@ public class FirstPersonArms
 
     GameObject rig;
     readonly Arm[] arms = new Arm[2];
+    GameObject prefab;      // z jakeho modelu postavy (zasobnik)
+    Vector3 rigLocal;       // poloha rukou vuci kamere
+
+    // Zasobnik hotovych rukou podle modelu postavy: killcam a POTG je jinak stavely pri kazdem prehrani znovu
+    // (kopie celeho modelu postavy a orezani siti na paze - zasek ~50 ms). Ruce se vraceji pri prestavbe zbrani
+    // (Release) a pri dalsim Create se stejnym modelem se jen znovu pripoji.
+    static readonly Dictionary<GameObject, FirstPersonArms> pool = new Dictionary<GameObject, FirstPersonArms>();
+    static Transform poolRoot;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetPool()
+    {
+        pool.Clear();
+        poolRoot = null;
+    }
+
+    // Ruce zpet do zasobniku (pred znicenim drzaku zbrani); pro jeden model se drzi jedny, dalsi se zahodi.
+    public static void Release(FirstPersonArms arms)
+    {
+        if (arms == null || arms.rig == null) return;
+        if (arms.prefab == null || (pool.TryGetValue(arms.prefab, out var kept) && kept != null && kept.rig != null))
+        {
+            Object.Destroy(arms.rig);
+            return;
+        }
+        if (poolRoot == null)
+        {
+            var holder = new GameObject("FpArmsPool");
+            Object.DontDestroyOnLoad(holder);
+            holder.SetActive(false);
+            poolRoot = holder.transform;
+        }
+        arms.rig.transform.SetParent(poolRoot, false);
+        pool[arms.prefab] = arms;
+    }
+
+    // Znovu pouzite ruce: k nove kamere, paze mimo obraz, prsty ve vychozi pesti, konecky prstu videt.
+    void Reuse(Transform cameraRoot)
+    {
+        rig.transform.SetParent(cameraRoot, false);
+        rig.transform.localRotation = Quaternion.identity;
+        rig.transform.localPosition = rigLocal;
+        ResetArm(true);
+        ResetArm(false);
+        SetFingertipsHidden(true, false);
+        SetFingertipsHidden(false, false);
+        var animator = rig.GetComponent<Animator>();
+        if (animator != null && animator.avatar != null) CurlFingers(animator, rig.transform);
+    }
 
     // prostredni (a s nimi i posledni) clanky prstu bez palce obou rukou - lze schovat (SetFingertipsHidden)
     readonly Transform[][] tips = new Transform[2][];
@@ -30,6 +80,15 @@ public class FirstPersonArms
     public static FirstPersonArms Create(Transform cameraRoot, GameObject characterPrefab)
     {
         if (characterPrefab == null) return null;
+        if (pool.TryGetValue(characterPrefab, out var pooled))
+        {
+            pool.Remove(characterPrefab);
+            if (pooled != null && pooled.rig != null)
+            {
+                pooled.Reuse(cameraRoot);
+                return pooled;
+            }
+        }
 
         var rig = Object.Instantiate(characterPrefab, cameraRoot);
         rig.name = "FpArms";
@@ -46,7 +105,7 @@ public class FirstPersonArms
         animator.runtimeAnimatorController = null;
         animator.Rebind();
 
-        var result = new FirstPersonArms { rig = rig };
+        var result = new FirstPersonArms { rig = rig, prefab = characterPrefab };
         result.arms[0] = BuildArm(animator, true);
         result.arms[1] = BuildArm(animator, false);
         var head = animator.GetBoneTransform(HumanBodyBones.Head);
@@ -80,6 +139,7 @@ public class FirstPersonArms
 
         Vector3 headLocal = rig.transform.InverseTransformPoint(head.position);
         rig.transform.localPosition = -headLocal + new Vector3(0f, -0.10f, 0.10f);
+        result.rigLocal = rig.transform.localPosition;
 
         animator.enabled = false;
         return result;

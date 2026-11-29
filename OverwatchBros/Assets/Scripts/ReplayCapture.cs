@@ -517,7 +517,7 @@ public class ReplayCapture : MonoBehaviour
             hudHero = f.hudHero, hudTeam = f.hudTeam, health = f.health, maxHealth = f.maxHealth, slots = f.slots,
             ammo = f.ammo, maxAmmo = f.maxAmmo, reloading = f.reloading, locked = f.locked, lockPoint = f.lockPoint,
             ringCarried = f.ringCarried, ringWorn = f.ringWorn, gollumChasing = f.gollumChasing,
-            pickupMask = f.pickupMask, matchPoint = f.matchPoint, buffFastCooldown = f.buffFastCooldown, buffInvulnerable = f.buffInvulnerable, buffTramal = f.buffTramal,
+            pickupMask = f.pickupMask, matchPoint = f.matchPoint, buffFastCooldown = f.buffFastCooldown, buffInvulnerable = f.buffInvulnerable, buffTramal = f.buffTramal, buffRampage = f.buffRampage,
             objects = f.objects,
         };
     }

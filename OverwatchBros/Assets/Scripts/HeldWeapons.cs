@@ -2446,11 +2446,13 @@ public partial class HeldWeapons : MonoBehaviour
             if (old.holder != null)
                 Destroy(old.holder.gameObject);
 
+        // ruce z prvni osoby do zasobniku (pri dalsim killcamu / POTG se jen znovu pripoji - FirstPersonArms.Release)
+        FirstPersonArms.Release(fpArms);
+        fpArms = null;
         if (root != null)
             Destroy(root);
 
         root = null;
-        fpArms = null;
         reloadCan = null;   // (byla pod root)
         heldMine = null;
         mineArmUsed = false;
