@@ -17,19 +17,22 @@ public sealed class MusicCueLibrary : ScriptableObject
         public string id;
         public string label;
         public AudioClip clip;
+        public Texture2D cover;
     }
 
     public sealed class Soundtrack
     {
         public readonly string id, label;
         public readonly AudioClip main;
+        public readonly Texture2D cover;
         internal readonly Dictionary<string, AudioClip> sources = new(StringComparer.OrdinalIgnoreCase);
 
-        internal Soundtrack(string id, string label, AudioClip main = null)
+        internal Soundtrack(string id, string label, AudioClip main = null, Texture2D cover = null)
         {
             this.id = id;
             this.label = label;
             this.main = main;
+            this.cover = cover;
         }
     }
 
@@ -78,6 +81,7 @@ public sealed class MusicCueLibrary : ScriptableObject
     }
 
     public TextAsset timing;
+    public Texture2D originalCover;
     public Track[] tracks = Array.Empty<Track>();
 
     static MusicCueLibrary library;
@@ -200,7 +204,7 @@ public sealed class MusicCueLibrary : ScriptableObject
         if (loaded) return;
         loaded = true;
         library = Resources.Load<MusicCueLibrary>(ResourceName);
-        originalOption = new Soundtrack(Original, "Originál");
+        originalOption = new Soundtrack(Original, "Originál", cover: library != null ? library.originalCover : null);
         options = new[] { originalOption };
         if (library == null) return;
 
@@ -211,7 +215,7 @@ public sealed class MusicCueLibrary : ScriptableObject
         {
             if (track?.clip == null || !TryGetTrackParts(track.id, out var version, out var source) || source != null ||
                 groups.ContainsKey(version)) continue;
-            groups.Add(version, new Soundtrack(track.id, track.label, track.clip));
+            groups.Add(version, new Soundtrack(track.id, track.label, track.clip, track.cover));
         }
         foreach (var track in tracks)
         {

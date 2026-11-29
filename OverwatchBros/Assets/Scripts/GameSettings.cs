@@ -33,7 +33,7 @@ public static class GameSettings
     }
     public static float MusicVolume
     {
-        get => Mathf.Clamp01(PlayerPrefs.GetFloat("settings.musicVolume", 1f));
+        get => Mathf.Clamp01(PlayerPrefs.GetFloat("settings.musicVolume", 0.45f));
         set => PlayerPrefs.SetFloat("settings.musicVolume", Mathf.Clamp01(value));
     }
     public static bool MusicEnabled

@@ -14,6 +14,9 @@ public class MenuMusic : MonoBehaviour
     float silentTime;
     bool paused;
 
+    internal static bool IsPlaying => instance != null && instance.source != null &&
+        instance.source.isPlaying && instance.gain > .001f;
+
     void Awake()
     {
         if (instance != null && instance != this)

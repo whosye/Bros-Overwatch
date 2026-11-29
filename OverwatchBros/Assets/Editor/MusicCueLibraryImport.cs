@@ -14,6 +14,7 @@ public sealed class MusicCueLibraryImport : AssetPostprocessor, IPreprocessBuild
     const string Catalog = "Assets/Resources/MusicCueLibrary.asset";
     const string Menu = "BrosOverwatch/Hudba/Obnovit katalog skladeb";
     static readonly string[] Extensions = { ".mp3", ".ogg", ".wav", ".aif", ".aiff" };
+    static readonly string[] CoverExtensions = { ".png", ".jpg", ".jpeg" };
     public int callbackOrder => -5;
 
     static MusicCueLibraryImport()
@@ -45,6 +46,7 @@ public sealed class MusicCueLibraryImport : AssetPostprocessor, IPreprocessBuild
         if (!AssetDatabase.IsValidFolder(Folder)) return;
         var timing = AssetDatabase.LoadAssetAtPath<TextAsset>(Timing);
         MusicCueLibrary.ReloadEditorTiming(timing);
+        var originalCover = LoadCover(Folder + "/" + MusicCueLibrary.TrackPrefix + "Original");
         var tracks = AssetDatabase.FindAssets("t:AudioClip", new[] { Folder })
             .Select(AssetDatabase.GUIDToAssetPath)
             .Where(IsTrack)
@@ -59,11 +61,13 @@ public sealed class MusicCueLibraryImport : AssetPostprocessor, IPreprocessBuild
             catalog = ScriptableObject.CreateInstance<MusicCueLibrary>();
             AssetDatabase.CreateAsset(catalog, Catalog);
         }
-        if (catalog.timing == timing && catalog.tracks.Length == tracks.Length && catalog.tracks
-            .Zip(tracks, (a, b) => a != null && a.id == b.id && a.label == b.label && a.clip == b.clip).All(equal => equal))
+        if (catalog.timing == timing && catalog.originalCover == originalCover && catalog.tracks.Length == tracks.Length &&
+            catalog.tracks.Zip(tracks, (a, b) => a != null && a.id == b.id && a.label == b.label &&
+                a.clip == b.clip && a.cover == b.cover).All(equal => equal))
             return;
 
         catalog.timing = timing;
+        catalog.originalCover = originalCover;
         catalog.tracks = tracks;
         EditorUtility.SetDirty(catalog);
         AssetDatabase.SaveAssetIfDirty(catalog);
@@ -83,12 +87,25 @@ public sealed class MusicCueLibraryImport : AssetPostprocessor, IPreprocessBuild
                 audio.SaveAndReimport();
             }
         }
+        var id = Path.GetFileName(path);
+        MusicCueLibrary.TryGetTrackParts(id, out _, out var source);
         return new MusicCueLibrary.Track
         {
-            id = Path.GetFileName(path),
+            id = id,
             label = Path.GetFileNameWithoutExtension(path).Substring(MusicCueLibrary.TrackPrefix.Length).Replace('_', ' ').Trim(),
             clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path),
+            cover = source == null ? LoadCover(Path.ChangeExtension(path, null)) : null,
         };
+    }
+
+    static Texture2D LoadCover(string pathWithoutExtension)
+    {
+        foreach (var extension in CoverExtensions)
+        {
+            var cover = AssetDatabase.LoadAssetAtPath<Texture2D>(pathWithoutExtension + extension);
+            if (cover != null) return cover;
+        }
+        return null;
     }
 
     static bool IsTrack(string path)

@@ -22,6 +22,7 @@ public sealed class GameBuildContent : IPreprocessBuildWithReport, IProcessScene
 
     static string[] lightmaps;
     static string[] tracks;
+    static string[] covers;
     static bool checkedScene;
     static string sceneHash, cuesHash, sceneFingerprint;
 
@@ -51,6 +52,8 @@ public sealed class GameBuildContent : IPreprocessBuildWithReport, IProcessScene
         if (catalog == null || catalog.timing == null || catalog.timing.text != File.ReadAllText(Timing))
             throw new BuildFailedException("Hudební katalog v Unity neodpovídá uloženému cues.json.");
         tracks = catalog.tracks.Select(track => AssetDatabase.GetAssetPath(track.clip)).ToArray();
+        covers = catalog.tracks.Select(track => track.cover).Append(catalog.originalCover)
+            .Where(cover => cover != null).Select(cover => AssetDatabase.GetAssetPath(cover)).ToArray();
 
         bool hasBake = File.ReadLines(MainScene)
             .Any(line => line.StartsWith("  m_LightingDataAsset: {fileID: 112000000", StringComparison.Ordinal));
@@ -70,7 +73,7 @@ public sealed class GameBuildContent : IPreprocessBuildWithReport, IProcessScene
         sceneHash = Hash(MainScene);
         cuesHash = Hash(Timing);
         sceneFingerprint = SceneFingerprint();
-        Debug.Log($"[Build] Připraveno {lightmaps.Length} lightmap a {tracks.Length} hudebních stop.");
+        Debug.Log($"[Build] Připraveno {lightmaps.Length} lightmap, {tracks.Length} hudebních stop a {covers.Length} obalů.");
     }
 
     public void OnProcessScene(Scene scene, BuildReport report)
@@ -111,7 +114,7 @@ public sealed class GameBuildContent : IPreprocessBuildWithReport, IProcessScene
             .Select(asset => asset.sourceAssetPath).ToHashSet(StringComparer.Ordinal);
         if (packed.Count > 0)
         {
-            var missing = lightmaps.Concat(tracks).Append(Timing).Append(Catalog)
+            var missing = lightmaps.Concat(tracks).Concat(covers).Append(Timing).Append(Catalog)
                 .Where(path => !packed.Contains(path)).Select(Path.GetFileName).ToArray();
             if (missing.Length > 0)
                 throw new BuildFailedException("Ve výsledném buildu chybí: " + string.Join(", ", missing));
@@ -124,6 +127,7 @@ public sealed class GameBuildContent : IPreprocessBuildWithReport, IProcessScene
             cuesSha256 = cuesHash,
             lightmaps = lightmaps.Select(Path.GetFileName).ToArray(),
             audio = tracks.Select(Path.GetFileName).ToArray(),
+            musicKitCovers = covers.Select(Path.GetFileName).ToArray(),
             checkedPackedAssets = packed.Count > 0,
         }, true);
         File.WriteAllText(report.summary.outputPath + ".build.json", stamp);
@@ -153,7 +157,7 @@ public sealed class GameBuildContent : IPreprocessBuildWithReport, IProcessScene
     sealed class Stamp
     {
         public string builtUtc, unity, sceneSha256, cuesSha256;
-        public string[] lightmaps, audio;
+        public string[] lightmaps, audio, musicKitCovers;
         public bool checkedPackedAssets;
     }
 }

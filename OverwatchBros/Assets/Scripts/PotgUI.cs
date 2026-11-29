@@ -186,7 +186,7 @@ public class PotgUI : MonoBehaviour
         if (!AdaptiveMusic.BeginPotg() && GameSettings.MusicEnabled)
         {
             introSource.clip = IntroClip();
-            introSource.volume = 0.9f * GameSettings.MusicVolume;
+            introSource.volume = 1f;
             introSource.pitch = 1f;
             introSource.Play();
         }
@@ -258,12 +258,12 @@ public class PotgUI : MonoBehaviour
             return;
         }
 
-        // Znelka: pri uvodni karte naplno, pod akci tise (at je slyset zvuk hry), na konci do ztracena.
+        // Znelka: pri uvodu a zaznamu naplno, na konci do ztracena.
         // (zpomaleni scenky ji nemeni - nahravka hraje porad stejne)
         if (introSource != null && introSource.isPlaying)
         {
-            float wanted = phase == Phase.Intro ? 0.9f : phase == Phase.Playing ? 0.6f : 0.6f * Mathf.Clamp01(1f - elapsed / OutroSeconds);
-            wanted *= GameSettings.MusicEnabled ? GameSettings.MusicVolume : 0f;
+            float wanted = phase == Phase.Outro ? Mathf.Clamp01(1f - elapsed / OutroSeconds) : 1f;
+            if (!GameSettings.MusicEnabled) wanted = 0f;
             introSource.volume = Mathf.MoveTowards(introSource.volume, wanted, Time.unscaledDeltaTime * 1.5f);
         }
 

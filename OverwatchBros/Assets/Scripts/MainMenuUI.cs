@@ -35,17 +35,10 @@ public partial class MainMenuUI
         smallLogo.GetComponent<TextMeshProUGUI>().fontStyle=FontStyles.Bold|FontStyles.Italic;
         BuildHost();
         servers.Build(Root.transform,()=>Navigate("Home"),SaveName,ShowStatus);
-        nameButton=MenuStyle.Button(Root.transform,"",new Vector2(640,470),new Vector2(260,56),OpenProfile,false,25);
+        nameButton=MenuStyle.Button(Root.transform,"",Vector2.zero,new Vector2(260,48),OpenProfile,false,25);
+        SoundtrackPicker.PlaceTopRight((RectTransform)nameButton.transform,new Vector2(-36,-32));
         UiKit.SetButtonColor(nameButton,Color.clear);
-        musicButton=BuildMusicToggle(Root.transform);
-        var soundtrack = MenuStyle.Button(Root.transform, "", new Vector2(924,470), new Vector2(42,46),
-            () => soundtrackPicker.Open(Root.transform, compact: true), false, 24);
-        soundtrack.name = "SoundtrackDropdown";
-        var chevronLeft = MenuStyle.Box(soundtrack.transform, "ChevronLeft", new Vector2(-4,0), new Vector2(11,2), MenuStyle.Cream);
-        var chevronRight = MenuStyle.Box(soundtrack.transform, "ChevronRight", new Vector2(3,0), new Vector2(11,2), MenuStyle.Cream);
-        chevronLeft.rectTransform.localRotation = Quaternion.Euler(0,0,-40);
-        chevronRight.rectTransform.localRotation = Quaternion.Euler(0,0,40);
-        chevronLeft.raycastTarget = chevronRight.raycastTarget = false;
+        musicButton=soundtrackPicker.BuildCard(Root.transform);
         statusText=MenuStyle.Text(Root.transform,"MenuStatus","",new Vector2(0,-495),new Vector2(1650,65),25,MenuStyle.Peach,TextAlignmentOptions.Center);
         BuildProfile(); Navigate("Home");
     }
@@ -94,7 +87,8 @@ public partial class MainMenuUI
     public void Tick(bool settingsOpen=false)
     {
         if(Root==null||!Root.activeSelf)return;
-        RefreshMusicToggle(musicButton); UiKit.SetButtonLabel(nameButton,PlayerName+"   / upravit");
+        RefreshMusicToggle(musicButton, compact: true); soundtrackPicker.Tick();
+        UiKit.SetButtonLabel(nameButton,PlayerName+"   / upravit");
         servers.Tick();
         if(!settingsOpen&&Keyboard.current!=null&&Keyboard.current.escapeKey.wasPressedThisFrame)
         {
@@ -104,23 +98,28 @@ public partial class MainMenuUI
             else if(Page!="Home")Navigate("Home");
         }
     }
-    public static Button BuildMusicToggle(Transform parent)
+    public static Button BuildMusicToggle(Transform parent, Vector2? position = null)
     {
-        var b=MenuStyle.Button(parent,"",new Vector2(865,470),new Vector2(64,46),()=>GameSettings.MusicEnabled=!GameSettings.MusicEnabled,false,28);
+        bool compact=position.HasValue;
+        var b=MenuStyle.Button(parent,"",position??new Vector2(865,470),new Vector2(compact?40:64,compact?40:46),()=>GameSettings.MusicEnabled=!GameSettings.MusicEnabled,false,28);
         var icon=new GameObject("MusicIcon",typeof(RectTransform),typeof(MenuMusicIcon));
         icon.transform.SetParent(b.transform,false);
         var rect=(RectTransform)icon.transform; rect.anchorMin=rect.anchorMax=rect.pivot=MenuStyle.Center; rect.sizeDelta=new Vector2(32,32);
         icon.GetComponent<MenuMusicIcon>().raycastTarget=false;
-        RefreshMusicToggle(b); return b;
+        RefreshMusicToggle(b,compact); return b;
     }
-    public static void RefreshMusicToggle(Button button)
+    public static void RefreshMusicToggle(Button button, bool compact = false)
     {
         if(button==null)return;
         UiKit.SetButtonLabel(button,"");
         var icon=button.GetComponentInChildren<MenuMusicIcon>();
-        if(icon!=null) { icon.Muted=!GameSettings.MusicEnabled; icon.color=GameSettings.MusicEnabled?MenuStyle.Ink:MenuStyle.Muted; }
-        UiKit.SetButtonColor(button,GameSettings.MusicEnabled?MenuStyle.Mint:MenuStyle.Field);
-        button.GetComponentInChildren<TextMeshProUGUI>().color=GameSettings.MusicEnabled?MenuStyle.Ink:MenuStyle.Muted;
+        bool enabled=GameSettings.MusicEnabled;
+        if(icon!=null)
+        {
+            icon.Muted=!enabled;
+            icon.color=enabled?(compact?MenuStyle.Peach:MenuStyle.Ink):MenuStyle.Muted;
+        }
+        UiKit.SetButtonColor(button,compact?new Color(.22f,.20f,.15f):(enabled?MenuStyle.Mint:MenuStyle.Field));
     }
     void QuitGame()
     {

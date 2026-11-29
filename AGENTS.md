@@ -1,3 +1,8 @@
+# Kompilace hry
+
+- Spouštěj build hry pouze na výslovnou žádost uživatele.
+- Jediná povolená výstupní složka je `C:\myDev_\games\bros-overwatch-dir\compiled game`. Platí to i pro testovací a ověřovací buildy. Pokud do této složky nelze zapisovat, vyžádej si potřebné oprávnění pro tuto cestu.
+
 # Časování hry a hudební editor
 
 Každá změna délky nebo okamžiku herní fáze, kterou zobrazuje hudební editor, se musí ve stejné úpravě promítnout i do webu. Platí to pro start kola, odpočty, mezihry, výměnu stran, zatmavení a přesuny, změny bodů, scénky, konec zápasu, POTG i okamžiky spuštění hudebních úseků.

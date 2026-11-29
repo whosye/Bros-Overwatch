@@ -25,6 +25,7 @@ public static class MenuPreview
     {
         if(EditorApplication.isPlayingOrWillChangePlaymode)throw new InvalidOperationException("Stop Play mode before capturing menu previews.");
         MenuTypography.EnsureFonts(); Directory.CreateDirectory(Output);
+        MusicCueLibraryImport.Refresh();
         bool hadMap=PlayerPrefs.HasKey("host.map"),hadMode=PlayerPrefs.HasKey("host.mode");
         int map=HostOptions.Map,mode=HostOptions.Mode;
         bool oldMusic=GameSettings.MusicEnabled;
@@ -46,11 +47,28 @@ public static class MenuPreview
             Capture(canvas,camera,"01-main-menu",1920,1080);
             Capture(canvas,camera,"01-main-menu-720p",1280,720);
             Capture(canvas,camera,"01-main-menu-4x3",1024,768);
+            var kitButton=menu.Root.transform.Find("NowPlaying/SoundtrackDropdown").GetComponent<Button>();
+            kitButton.onClick.Invoke();
+            var options=menu.Root.transform.Find("MusicChoices/MusicChoicesPanel/Surface/MusicChoicesViewport/MusicOptions");
+            if(options==null||options.childCount!=MusicCueLibrary.Options.Count)
+                throw new Exception("The music kit picker does not show the full catalog.");
+            var selected=options.Find("MusicKit "+MusicCueLibrary.Selection.id+"/Surface/Selected");
+            if(selected==null)throw new Exception("The active music kit is not marked.");
+            foreach(var kit in MusicCueLibrary.Options)
+            {
+                if(kit.cover==null)continue;
+                var cover=options.Find("MusicKit "+kit.id+"/Surface/Sleeve/Cover")?.GetComponent<RawImage>();
+                if(cover==null||cover.texture!=kit.cover)throw new Exception("Catalog cover not shown: "+kit.label);
+            }
+            Capture(canvas,camera,"01-music-kits",1920,1080);
+            Capture(canvas,camera,"01-music-kits-4x3",1024,768);
+            kitButton.onClick.Invoke();
+            if(menu.Root.transform.Find("MusicChoices")!=null)throw new Exception("The music kit picker did not close.");
             var musicButton=Field<Button>(menu,"musicButton");
             var musicIcon=musicButton.GetComponentInChildren<MenuMusicIcon>();
             musicIcon.Muted=true; musicIcon.color=MenuStyle.Muted; UiKit.SetButtonColor(musicButton,MenuStyle.Field);
             Capture(canvas,camera,"01-music-muted",1920,1080);
-            MainMenuUI.RefreshMusicToggle(musicButton);
+            MainMenuUI.RefreshMusicToggle(musicButton,compact:true);
             menu.Navigate("Host");
             for(int i=0;i<3;i++)
             {
@@ -70,8 +88,12 @@ public static class MenuPreview
                 settings.Select(i); settings.Tick(); Capture(canvas,camera,"04-settings-"+i,1920,1080);
                 if(i==3)Capture(canvas,camera,"04-controls-720p",1280,720);
             }
+            settings.Select(1);
+            Field<Button>(settings,"musicVersion").onClick.Invoke();
+            if(settings.Root.transform.Find("MusicChoices/MusicChoicesPanel")==null)
+                throw new Exception("The music kit picker did not open from audio settings.");
             settings.Close();
-            MainMenuUI.RefreshMusicToggle(Field<Button>(menu,"musicButton"));
+            MainMenuUI.RefreshMusicToggle(Field<Button>(menu,"musicButton"),compact:true);
             ValidateLabels(root);
             File.WriteAllText(Path.Combine(Output,"result.txt"),"PASS: all menu pages render, all three map previews exist, typography is loaded, control rows are separate.");
             Debug.Log("[Menu compact] Preview PASS: "+Output);

@@ -32,6 +32,9 @@ public sealed class AdaptiveMusic : MonoBehaviour
     public static bool OwnsMenu(bool lobby) => instance != null &&
         (instance.soundtrack?.id != MusicCueLibrary.Original || instance.Has("menu") || lobby && instance.Has("lobby"));
 
+    internal static bool MenuCueActive => instance != null && (instance.playing is "menu" or "lobby") &&
+        !instance.player.Finished;
+
     public static bool BeginPotg()
     {
         if (instance == null) return false;
@@ -204,8 +207,9 @@ public sealed class AdaptiveMusic : MonoBehaviour
                 }
             }
         }
-        float gain = inMatch || stateCue == "potg" ? MatchMusicGain : MenuMusicGain;
-        float volume = GameSettings.MusicEnabled ? GameSettings.MusicVolume * gain : 0f;
+        float gain = inMatch ? MatchMusicGain : MenuMusicGain;
+        float volume = desired == "potg" ? 1f : GameSettings.MusicVolume * gain;
+        if (!GameSettings.MusicEnabled) volume = 0f;
         player.Tick(volume);
         UpdateCaptureMusic(inMatch && !over && match.IsAttackMode ? match : null, starting, capturing);
     }

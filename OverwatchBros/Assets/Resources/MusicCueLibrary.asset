@@ -13,31 +13,41 @@ MonoBehaviour:
   m_Name: MusicCueLibrary
   m_EditorClassIdentifier: Assembly-CSharp::MusicCueLibrary
   timing: {fileID: 4900000, guid: 5041e473e09453945abf014906f2910e, type: 3}
+  originalCover: {fileID: 2800000, guid: 690e45c4fb74e1046b1bb30ff1f2b17c, type: 3}
   tracks:
   - id: Bros Overwatch Theme_@original__Bros Overwatch Theme_AI_Arcade_AMBIENT.mp3
     label: '@original  Bros Overwatch Theme AI Arcade AMBIENT'
     clip: {fileID: 8300000, guid: 89e30e3032eb537458d09530e700d888, type: 3}
+    cover: {fileID: 0}
   - id: Bros Overwatch Theme_AI_Arcade.mp3
     label: AI Arcade
     clip: {fileID: 8300000, guid: 12e8b58a49bf80d439eefbf6d29d337d, type: 3}
+    cover: {fileID: 2800000, guid: 48c5e832514511141945433b4145f91c, type: 3}
   - id: Bros Overwatch Theme_AI_Arcade__Ambient.mp3
     label: AI Arcade  Ambient
     clip: {fileID: 8300000, guid: 5c63e8090c695b348a1bd14a36b5bc28, type: 3}
+    cover: {fileID: 0}
   - id: Bros Overwatch Theme_AI_Electronic.mp3
     label: AI Electronic
     clip: {fileID: 8300000, guid: d8efa50bd9f70e044a84531197cccea8, type: 3}
+    cover: {fileID: 2800000, guid: 383fcbefa6f3f0e478da128d0570a14c, type: 3}
   - id: Bros Overwatch Theme_Breakcore Jungle.mp3
     label: Breakcore Jungle
     clip: {fileID: 8300000, guid: 745d05c56073f3846884562a2ccf4584, type: 3}
+    cover: {fileID: 2800000, guid: 9ebcfbec78514fe4580fca48fe3cdf84, type: 3}
   - id: Bros Overwatch Theme_Creed.mp3
     label: Creed
     clip: {fileID: 8300000, guid: 9bcf7992ea666bb47b5f0e944b60cb36, type: 3}
+    cover: {fileID: 2800000, guid: 75cda9fdfbd0b384187bdadeb8d3247e, type: 3}
   - id: Bros Overwatch Theme_Creed___NO VOCALS.mp3
     label: Creed   NO VOCALS
     clip: {fileID: 8300000, guid: 409557b364190bc43b58384ec305c59f, type: 3}
+    cover: {fileID: 0}
   - id: Bros Overwatch Theme_East Coast Hip Hop.mp3
     label: East Coast Hip Hop
     clip: {fileID: 8300000, guid: f03cff1e401eccf47bde422257a381fd, type: 3}
+    cover: {fileID: 2800000, guid: b6432c251b4904e4c876e8d6a366b3d9, type: 3}
   - id: Bros Overwatch Theme_Neurofunk.mp3
     label: Neurofunk
     clip: {fileID: 8300000, guid: ea1e338af9f9556449c6ccee8a296df6, type: 3}
+    cover: {fileID: 2800000, guid: 6d348778ade1a8e48b2cf2cdd5d4dc40, type: 3}

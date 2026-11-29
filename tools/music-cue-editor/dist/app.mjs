@@ -161,6 +161,24 @@ function renderEffect(kind, cue) {
   }
 }
 
+function gameTimingRange(cue, duration) {
+  const start = cue?.start ?? newCueStart();
+  const end = roundTime(start + duration);
+  const source = sourceFor(cue ? cue.source : selectedSource());
+  const loaded = !!timeline.duration && audioId === source?.id;
+  return { start, end, loaded, fits: end <= Math.min(3600, timeline.duration) };
+}
+
+function renderGameTimingFit(cue, duration) {
+  const fit = $('fit-game-timing');
+  fit.hidden = duration == null;
+  if (fit.hidden) return;
+  const { loaded, fits } = gameTimingRange(cue, duration);
+  fit.disabled = !loaded || !fits;
+  fit.title = !loaded ? 'Nejdřív načti stopu.' : !fits ? 'Do konce stopy už se tento čas nevejde.'
+    : cue ? '' : 'Vytvoří úsek od přehrávací značky.';
+}
+
 function renderGameTiming(cue) {
   const choices = timingChoices();
   const selected = selectedTiming(choices);
@@ -207,12 +225,11 @@ function renderGameTiming(cue) {
   }));
   const duration = timing?.duration;
   const fit = $('fit-game-timing');
-  fit.hidden = duration == null || !cue;
-  fit.disabled = !matchesSource || roundTime(cue.start + (duration ?? 0)) > Math.min(3600, timeline.duration);
+  renderGameTimingFit(cue, duration);
   fit.textContent = plan ? 'Nastavit konec podle scénáře' : 'Nastavit konec podle hry';
-  fit.title = fit.disabled && matchesSource ? 'Do konce stopy už se tento čas nevejde.' : '';
   $('game-timing-length').textContent = duration != null
-    ? `${plan ? 'Délka scénáře' : 'Herní okno'} ${formatSeconds(duration)}${cue ? ' · délka úseku ' + formatSeconds(lengthOf(cue)) : ''}`
+    ? `${plan ? 'Délka scénáře' : 'Herní okno'} ${formatSeconds(duration)}${cue
+      ? ' · délka úseku ' + formatSeconds(lengthOf(cue)) : ' · začátek úseku od přehrávací značky'}`
     : cue ? 'Délka úseku ' + formatSeconds(lengthOf(cue)) : '';
   const sync = $('game-timing-sync');
   sync.hidden = !timing || cueId === 'menu' || cueId === 'lobby';
@@ -327,11 +344,12 @@ function render() {
   timelineDirty = true;
 }
 
-function editCue(makeNew = false) {
+const newCueStart = () => roundTime(clamp(player.time, 0, Math.max(0, timeline.duration - .01)));
+
+function editCue(makeNew = false, start = newCueStart()) {
   let cue = ownCue();
   if (cue?.enabled) return cue;
   const existing = visibleCue();
-  const start = roundTime(clamp(player.time, 0, Math.max(0, timeline.duration - .01)));
   if (!existing && !makeNew) return null;
   cue = existing ? structuredClone(existing) : { id: cueId, enabled: true, start,
     end: roundTime(Math.min(timeline.duration, start + 10)), loop: CUES.get(cueId).loop,
@@ -385,9 +403,9 @@ function moveMarker(key, time, seek) {
   } else editBoundary(key, time);
 }
 
-function editBoundary(key, value) {
+function editBoundary(key, value, newStart) {
   if (!Number.isFinite(value) || !timeline.duration) { render(); return; }
-  const cue = editCue();
+  const cue = editCue(newStart !== undefined, newStart);
   if (!cue) return;
   resetPreview();
   if (key === 'start' || key === 'end') adjustRange(cue, key, value);
@@ -622,8 +640,10 @@ $('game-timing-variant').onchange = event => {
 };
 $('fit-game-timing').onclick = () => {
   const cue = visibleCue(), duration = currentTiming()?.duration;
-  if (cue && duration != null && !$('fit-game-timing').disabled)
-    editBoundary('end', roundTime(cue.start + duration));
+  if (duration == null) return;
+  const { start, end, loaded, fits } = gameTimingRange(cue, duration);
+  if (loaded && fits) editBoundary('end', end, start);
+  else renderGameTimingFit(cue, duration);
 };
 $('game-timing-active').onchange = event => {
   const input = event.target;
@@ -851,6 +871,7 @@ function repaint() {
   if (timelineDirty || Math.abs(time - lastTime) > .005) {
     const cue = visibleCue();
     const timing = currentTiming();
+    if (!cue) renderGameTimingFit(cue, timing?.duration);
     timeline.draw(cue, time, timing?.relative ? timing.marks : []);
     $('timecode').textContent = timecode(time);
     if (document.activeElement !== $('playhead')) $('playhead').value = roundTime(time);
