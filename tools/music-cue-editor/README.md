@@ -122,5 +122,5 @@ U **Prodloužení** v Dobývání zadej ve scénáři čas útočníků na bodu.
   Výsledková hudba se spustí po POTG nebo po zjištění, že záznam nebude.
   Smyčku POTG i výsledkové hudby můžeš nastavit u příslušného úseku.
 
-První spuštění zachovává původní hudbu. Připravené sloty jsou prázdné, dokud je
-nevyplníš podle skladby.
+Při prvním spuštění hry je vybraný soundtrack AI Arcade. Připravené sloty jsou
+prázdné, dokud je nevyplníš podle skladby.

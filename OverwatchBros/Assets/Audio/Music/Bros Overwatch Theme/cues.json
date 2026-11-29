@@ -294,6 +294,16 @@
           "fadeOut": 0,
           "loop": true,
           "effects": []
+        },
+        {
+          "id": "lobby",
+          "enabled": true,
+          "start": 0,
+          "end": 461.564,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
         }
       ]
     },
@@ -519,8 +529,8 @@
         {
           "id": "push.setup",
           "enabled": true,
-          "start": 111.934,
-          "end": 132.1,
+          "start": 116.904,
+          "end": 131.904,
           "fadeIn": 5,
           "fadeOut": 0.5,
           "loop": true,
@@ -530,7 +540,7 @@
               "from": 0,
               "to": 4,
               "fadeIn": 0,
-              "fadeOut": 4,
+              "fadeOut": 3.237,
               "amount": 300
             }
           ],
@@ -912,6 +922,36 @@
           "fadeOut": 0,
           "loop": true,
           "effects": []
+        },
+        {
+          "id": "push.results",
+          "enabled": true,
+          "start": 248.557,
+          "end": 269.56,
+          "fadeIn": 2,
+          "fadeOut": 0,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "attack.overtime",
+          "enabled": true,
+          "start": 136.281,
+          "end": 148.645,
+          "fadeIn": 2,
+          "fadeOut": 4,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "push.overtime",
+          "enabled": true,
+          "start": 136.281,
+          "end": 148.645,
+          "fadeIn": 2,
+          "fadeOut": 4,
+          "loop": true,
+          "effects": []
         }
       ]
     },
@@ -1006,6 +1046,295 @@
           "end": 159.054,
           "fadeIn": 0,
           "fadeOut": 0,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "attack.point",
+          "enabled": true,
+          "start": 133.479,
+          "end": 146.608,
+          "fadeIn": 2,
+          "fadeOut": 5,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.capture",
+          "enabled": true,
+          "start": 98.275,
+          "end": 109.142,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.overtime",
+          "enabled": true,
+          "start": 49.482,
+          "end": 61.722,
+          "fadeIn": 2,
+          "fadeOut": 5,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "deathmatch.start",
+          "enabled": true,
+          "start": 141.688,
+          "end": 159.054,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "deathmatch.near_end",
+          "enabled": true,
+          "start": 98.275,
+          "end": 109.142,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "deathmatch.results",
+          "enabled": true,
+          "start": 185.321,
+          "end": 203.56,
+          "fadeIn": 3,
+          "fadeOut": 0,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "push.setup",
+          "enabled": true,
+          "start": 126.718,
+          "end": 141.688,
+          "fadeIn": 3,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "push.start",
+          "enabled": true,
+          "start": 141.688,
+          "end": 159.054,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "push.checkpoint",
+          "enabled": false
+        },
+        {
+          "id": "push.overtime",
+          "enabled": true,
+          "start": 49.482,
+          "end": 61.722,
+          "fadeIn": 2,
+          "fadeOut": 5,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "push.results",
+          "enabled": true,
+          "start": 185.321,
+          "end": 203.56,
+          "fadeIn": 3,
+          "fadeOut": 0,
+          "loop": false,
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "Bros Overwatch Theme_AI_Electronic.mp3",
+      "useShared": true,
+      "cues": [
+        {
+          "id": "menu",
+          "enabled": true,
+          "start": 0,
+          "end": 240,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "lobby",
+          "enabled": true,
+          "start": 0,
+          "end": 240,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.intermission",
+          "enabled": true,
+          "start": 53.834,
+          "end": 62.715,
+          "fadeIn": 2,
+          "fadeOut": 4,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.setup",
+          "enabled": true,
+          "start": 17.398,
+          "end": 37.398,
+          "fadeIn": 2,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.start",
+          "enabled": true,
+          "start": 37.35,
+          "end": 49.438,
+          "fadeIn": 0,
+          "fadeOut": 4.514,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "attack.point",
+          "enabled": true,
+          "start": 53.834,
+          "end": 66.879,
+          "fadeIn": 2,
+          "fadeOut": 4,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.overtime",
+          "enabled": true,
+          "start": 141.171,
+          "end": 153.382,
+          "fadeIn": 2,
+          "fadeOut": 4,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "deathmatch.near_end",
+          "enabled": true,
+          "start": 173.305,
+          "end": 189.73,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "potg",
+          "enabled": true,
+          "start": 184.454,
+          "end": 203.942,
+          "fadeIn": 3,
+          "fadeOut": 5,
+          "loop": false,
+          "effects": [
+            {
+              "kind": "lowpass",
+              "from": 15.665,
+              "to": 19.488,
+              "fadeIn": 3,
+              "fadeOut": 0,
+              "amount": 300
+            }
+          ]
+        },
+        {
+          "id": "push.results",
+          "enabled": true,
+          "start": 222.571,
+          "end": 240,
+          "fadeIn": 2,
+          "fadeOut": 3,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "push.overtime",
+          "enabled": true,
+          "start": 141.171,
+          "end": 153.382,
+          "fadeIn": 2,
+          "fadeOut": 4,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.capture",
+          "enabled": true,
+          "start": 156.85,
+          "end": 173.294,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.setup_next",
+          "enabled": true,
+          "start": 15.065,
+          "end": 37.365,
+          "fadeIn": 2,
+          "fadeOut": 0,
+          "loop": true,
+          "effects": []
+        },
+        {
+          "id": "attack.start_next",
+          "enabled": true,
+          "start": 37.35,
+          "end": 49.438,
+          "fadeIn": 0,
+          "fadeOut": 4.514,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "deathmatch.start",
+          "enabled": true,
+          "start": 37.35,
+          "end": 49.438,
+          "fadeIn": 0,
+          "fadeOut": 4.514,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "deathmatch.results",
+          "enabled": true,
+          "start": 222.571,
+          "end": 240,
+          "fadeIn": 2,
+          "fadeOut": 3,
+          "loop": false,
+          "effects": []
+        },
+        {
+          "id": "attack.results",
+          "enabled": true,
+          "start": 222.571,
+          "end": 240,
+          "fadeIn": 2,
+          "fadeOut": 3,
           "loop": false,
           "effects": []
         }

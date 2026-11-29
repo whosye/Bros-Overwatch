@@ -7,6 +7,7 @@ public sealed class MusicCueLibrary : ScriptableObject
 {
     public const string Original = "@original";
     public const string TrackPrefix = "Bros Overwatch Theme_";
+    const string DefaultSoundtrack = TrackPrefix + "AI_Arcade.mp3";
     const string DuplicateOriginal = TrackPrefix + "Original.mp3";
     public const string ResourceName = "MusicCueLibrary";
     const string Preference = "settings.soundtrackVersion";
@@ -120,7 +121,7 @@ public sealed class MusicCueLibrary : ScriptableObject
         get
         {
             EnsureLoaded();
-            selectedId ??= PlayerPrefs.GetString(Preference, Original);
+            selectedId ??= PlayerPrefs.GetString(Preference, DefaultSoundtrack);
             return FindSoundtrack(selectedId);
         }
     }
