@@ -43,8 +43,7 @@ public class MatchUI : MonoBehaviour
     readonly HeroPickerUI heroPicker = new HeroPickerUI();
     readonly HeroInfoUI heroInfo = new HeroInfoUI();
     readonly ObjectiveHintUI objectiveHint = new ObjectiveHintUI();
-    GameObject blockBar;
-    Image blockFill;
+    readonly BlockRageBarsUI blockBars = new BlockRageBarsUI();
     readonly SettingsMenuUI settings = new SettingsMenuUI();
 
     NetworkUI legacyMenu;
@@ -134,16 +133,8 @@ public class MatchUI : MonoBehaviour
         crosshairFade.blocksRaycasts = false;
         crosshairFade.interactable = false;
 
-        // Bar bloku pod zaměřovačem (velikost = zbývající kapacita bloku).
-        blockBar = UiKit.MakeImage(root, "BlockBar", new Color(0f, 0f, 0f, 0.55f), center, new Vector2(0f, -70f), new Vector2(240f, 14f)).gameObject;
-        blockFill = UiKit.MakeImage(blockBar.transform, "Fill", new Color(0.55f, 0.75f, 1f, 0.95f), center, Vector2.zero, Vector2.zero);
-        var fillRect = blockFill.rectTransform;
-        fillRect.anchorMin = new Vector2(0f, 0f);
-        fillRect.anchorMax = new Vector2(1f, 1f);
-        fillRect.pivot = new Vector2(0f, 0.5f);
-        fillRect.offsetMin = new Vector2(2f, 2f);
-        fillRect.offsetMax = new Vector2(-2f, -2f);
-        blockBar.SetActive(false);
+        // Bar bloku pod zaměřovačem (zbývající kapacita bloku) a pod ním hněv Odvety (Pova) - BlockRageBarsUI.
+        blockBars.Build(root, new Vector2(0f, -112f));
 
         BuildEndPanel(root);
         heroPicker.Build(root);
@@ -282,6 +273,7 @@ public class MatchUI : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Ui.Auto();
         HideLegacyUi();
 
         var network = NetworkManager.Singleton;
@@ -436,25 +428,19 @@ public class MatchUI : MonoBehaviour
         scopeOverlay.gameObject.SetActive(blend > 0.005f);
     }
 
-    // Bar bloku se ukazuje, kdyz hrdina blokuje, nebo kdyz bar neni plny (ubyva pri zásazích, po 5 s bez poškození se obnovuje).
+    // Bar bloku se ukazuje, kdyz hrdina blokuje, kdyz bar neni plny (ubyva pri zásazích, po 5 s bez poškození se obnovuje)
+    // nebo kdyz ma Pova v sekyrkach hnev (Odveta).
     void UpdateBlockBar(PlayerHero localHero, bool playing)
     {
         var block = playing && localHero != null ? localHero.GetComponent<BlockAbility>() : null;
-        bool show = block != null && block.enabled && block.ability != null && (block.IsBlocking || block.Fraction < 0.999f);
-
-        if (blockBar.activeSelf != show)
-            blockBar.SetActive(show);
-
-        if (!show) return;
-
-        float fraction = block.Fraction;
-        blockFill.rectTransform.anchorMax = new Vector2(Mathf.Max(0.001f, fraction), 1f);
-        blockFill.color = fraction > 0.3f ? new Color(0.55f, 0.75f, 1f, 0.95f) : new Color(1f, 0.45f, 0.30f, 0.95f);
+        bool show = block != null && block.enabled && block.ability != null;
+        blockBars.Tick(block, show);
     }
 
     // V lobby a na konci zapasu musi byt kurzor volny; pri navratu do hry se znovu zamkne.
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.Ui.Auto();
         // Apply after chat, gameplay and menus have chosen the cursor lock.
         // An explicit hide must never persist into an unlocked menu.
         Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
@@ -510,8 +496,8 @@ public class MatchUI : MonoBehaviour
             int local = MatchManager.LocalTeam();
             string color = ColorUtility.ToHtmlStringRGB(MatchManager.VerdictColor(winner, local));
             string c0 = ColorUtility.ToHtmlStringRGB(UiKit.TeamColor(0)), c1 = ColorUtility.ToHtmlStringRGB(UiKit.TeamColor(1));
-            string s0 = match.IsPushMode ? $"{match.PushBest(0):0} m" : match.team0Score.Value.ToString();
-            string s1 = match.IsPushMode ? $"{match.PushBest(1):0} m" : match.team1Score.Value.ToString();
+            string s0 = match.IsPushMode ? $"{match.PushTotal(0):0} m" : match.team0Score.Value.ToString();
+            string s1 = match.IsPushMode ? $"{match.PushTotal(1):0} m" : match.team1Score.Value.ToString();
             endTitle.text = $"<color=#{color}>{MatchManager.Verdict(winner, local)}</color>  <size=44>"
                 + $"<color=#{c0}>{MatchManager.TeamName(0)} {s0}</color> : <color=#{c1}>{s1} {MatchManager.TeamName(1)}</color></size>";
         }

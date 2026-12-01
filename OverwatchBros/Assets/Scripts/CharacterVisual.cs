@@ -699,8 +699,9 @@ public class CharacterVisual : MonoBehaviour
     public bool GripRight, GripLeft;
     HumanPoseHandler gripHandler;
     HumanPose gripPose;
-    int[] gripRightMuscles, gripLeftMuscles;
-    float[] gripRightValues, gripLeftValues;
+    // (stejne pro vsechny postavy - spocita se jednou)
+    static int[] gripRightMuscles, gripLeftMuscles;
+    static float[] gripRightValues, gripLeftValues;
 
     bool AnyRendererVisible()
     {
@@ -717,8 +718,11 @@ public class CharacterVisual : MonoBehaviour
         if (gripHandler == null)
         {
             gripHandler = new HumanPoseHandler(animator.avatar, ModelRoot);
-            CollectGripMuscles("Right", out gripRightMuscles, out gripRightValues);
-            CollectGripMuscles("Left", out gripLeftMuscles, out gripLeftValues);
+            if (gripRightMuscles == null)
+            {
+                CollectGripMuscles("Right", out gripRightMuscles, out gripRightValues);
+                CollectGripMuscles("Left", out gripLeftMuscles, out gripLeftValues);
+            }
         }
         gripHandler.GetHumanPose(ref gripPose);
         if (GripRight) for (int i = 0; i < gripRightMuscles.Length; i++) gripPose.muscles[gripRightMuscles[i]] = gripRightValues[i];
@@ -731,9 +735,10 @@ public class CharacterVisual : MonoBehaviour
     {
         var list = new System.Collections.Generic.List<int>();
         var vals = new System.Collections.Generic.List<float>();
-        for (int i = 0; i < HumanTrait.MuscleCount; i++)
+        var names = HumanMuscles.Names;
+        for (int i = 0; i < names.Length; i++)
         {
-            string name = HumanTrait.MuscleName[i];
+            string name = names[i];
             if (!name.StartsWith(side) || !name.Contains("Stretched")) continue;
             if (name.Contains("Thumb")) { list.Add(i); vals.Add(-0.35f); }
             else if (name.Contains("Index") || name.Contains("Middle") || name.Contains("Ring") || name.Contains("Little")) { list.Add(i); vals.Add(-0.85f); }
@@ -787,13 +792,26 @@ public class CharacterVisual : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.PlayerVisual.Auto();
+        if (!IsGhost)
+        {
+            LateUpdateVisual();
+            return;
+        }
+        using (PerfMarkers.GhostVisual.Auto())
+            LateUpdateVisual();
+    }
+
+    void LateUpdateVisual()
+    {
         PlaceBackItem();
         CalibrateHead();
         RunUpright();
         TwistForShoot();
         LevelHeadInCrouch();
         LateKick();
-        ApplyGrip();
+        using (PerfMarkers.CharacterGrip.Auto())
+            ApplyGrip();
         GroundDeathPose();
     }
 
@@ -986,6 +1004,18 @@ public class CharacterVisual : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.PlayerVisual.Auto();
+        if (!IsGhost)
+        {
+            UpdateVisual();
+            return;
+        }
+        using (PerfMarkers.GhostVisual.Auto())
+            UpdateVisual();
+    }
+
+    void UpdateVisual()
+    {
         if (ModelRoot == null) return;
 
         bool owner = fpc != null && fpc.IsSpawned && fpc.IsOwner && fpc.Bot == null;
@@ -995,9 +1025,14 @@ public class CharacterVisual : MonoBehaviour
         bool ring = hero != null && hero.IsSpawned && hero.HiddenFromLocal;   // nepritel s nasazenym prstenem
         bool visible = IsGhost ? !GhostHidden : (!owner || fpc.ThirdPerson || ThirdPersonPreview.Active) && !ReplayPlayer.Active && !hidden && !ring;
         BodyVisible = visible;
+        bool toggle = false;
         foreach (var r in renderers)
-            if (r != null && r.enabled != visible)
-                r.enabled = visible;
+            if (r != null && r.enabled != visible) { toggle = true; break; }
+        if (toggle)
+            using (PerfMarkers.LiveHide.Auto())
+                foreach (var r in renderers)
+                    if (r != null && r.enabled != visible)
+                        r.enabled = visible;
         UpdateFaceDetail();
 
         if (bodyCapsule != null && bodyCapsule.enabled)

@@ -91,6 +91,7 @@ public class MineAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (IsOwner)
             OwnerUpdate();
 

@@ -31,7 +31,7 @@ public class BlockAbility : NetworkBehaviour
     // Sek do prazdna energii nespotrebuje.
     public AbilityDefinition counter;
     public const float MaxRage = 100f;
-    const float MinRage = 10f;            // mene hnevu = Odveta nejde
+    public const float MinRage = 10f;     // mene hnevu = Odveta nejde
     const float RageGain = 0.7f;          // kolik hnevu da 1 bod vyblokovaneho poskozeni (plny hnev = ~143 vyblokovano)
     public const float RageDamage = 0.7f;       // bonusove poskozeni za 1 bod hnevu (plny hnev = +70)
     const float CounterHalfAngle = 70f;
@@ -116,6 +116,7 @@ public class BlockAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (IsOwner)
             OwnerUpdate();
 

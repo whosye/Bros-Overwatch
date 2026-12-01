@@ -246,6 +246,23 @@ public class PlayerHero : NetworkBehaviour
             revealed.Value = true;
     }
 
+    // Smrt behem rampage (MatchManagerRampage): +50 % poskozeni konci, po oziveni uz neplati.
+    public void ServerClearDamageBuff()
+    {
+        if (!IsServer) return;
+        damageBuffUntil = 0f;
+        damageBuffScale = 1f;
+    }
+
+    // Odmena (RAMPAGE COMPLETE): ultimatka hned nabita. Behem pouzivani ultimatky se nic nemeni.
+    public void ServerFillUltCharge()
+    {
+        if (!IsServer || !UsesUltCharge || ServerUltActive()) return;
+        var match = MatchManager.Instance;
+        if (match != null && (match.IsLobby || match.IsOver)) return;
+        ultCharge.Value = UltCost;
+    }
+
     public void ServerAddUltCharge(float points)
     {
         if (!IsServer || points <= 0f || !UsesUltCharge || ServerUltActive()) return;
@@ -358,8 +375,23 @@ public class PlayerHero : NetworkBehaviour
         SlivoviceAura.Set(transform, on);
     }
 
+    // Vsechny postavy ve hre (hraci i boti, spawnute v siti) - MatchManager.PlayerSlots je prochazi misto
+    // FindObjectsByType (ten prohledaval celou scenu, ~200 tisic objektu, nekolikrat za snimek).
+    static readonly System.Collections.Generic.List<PlayerHero> spawnedHeroes = new System.Collections.Generic.List<PlayerHero>();
+    public static System.Collections.Generic.IReadOnlyList<PlayerHero> Spawned => spawnedHeroes;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetSpawnedHeroes() => spawnedHeroes.Clear();
+
+    public override void OnDestroy()
+    {
+        spawnedHeroes.Remove(this);   // (pojistka, kdyby objekt zanikl bez OnNetworkDespawn)
+        base.OnDestroy();
+    }
+
     public override void OnNetworkSpawn()
     {
+        if (!spawnedHeroes.Contains(this)) spawnedHeroes.Add(this);
         heroId.OnValueChanged += OnHeroChanged;
         ultCharge.OnValueChanged += OnUltChargeChanged;
         isHidden.OnValueChanged += OnHiddenChanged;
@@ -384,6 +416,7 @@ public class PlayerHero : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        spawnedHeroes.Remove(this);
         heroId.OnValueChanged -= OnHeroChanged;
         ultCharge.OnValueChanged -= OnUltChargeChanged;
         isHidden.OnValueChanged -= OnHiddenChanged;
@@ -403,6 +436,7 @@ public class PlayerHero : NetworkBehaviour
     // Vlastnik: dokud si vybira, stoji vysoko nad mapou; po vstupu do hry se objevi na spawnu sveho tymu.
     void Update()
     {
+        using var perfScope = PerfMarkers.PlayerHeroLogic.Auto();
         UpdateSlivoviceAura();
         if (IsServer && IsSpawned)
         {
@@ -624,6 +658,9 @@ public class PlayerHero : NetworkBehaviour
         if (visual == null)
             visual = gameObject.AddComponent<CharacterVisual>();
         visual.SetModel(definition.characterPrefab, definition.tintCharacter ? definition.color : Color.white, definition.animations);
+        // ruce z pohledu prvni osoby pro killcam (z pohledu tohoto hrdiny) pripravit dopredu, postupne a mimo boj
+        FirstPersonArms.Prewarm(definition.characterPrefab, true);
+        HeroVoice.Preload(definition);   // (hlasky na pozadi, at prvni nezastavi hru)
 
         if (shooting != null)
             shooting.SetWeapon(definition.weapon);

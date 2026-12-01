@@ -56,7 +56,8 @@ public static class MenuPlaytest
             scenes=scenes,
             locationPathName=executable,
             target=BuildTarget.StandaloneWindows64,
-            options=BuildOptions.CompressWithLz4 | BuildOptions.CleanBuildCache | BuildOptions.DetailedBuildReport
+            // (bez CleanBuildCache: ta pri kazdem buildu zahodila cache a znovu kompilovala vsechny varianty shaderu - 20+ min)
+            options=BuildOptions.CompressWithLz4 | BuildOptions.DetailedBuildReport
         });
         if(report.summary.result!=BuildResult.Succeeded)throw new Exception("Game build failed: "+report.summary.result);
         Debug.Log("[Menu test] Release build PASS");

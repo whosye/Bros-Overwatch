@@ -49,11 +49,13 @@ public class ZoneMusic : MonoBehaviour
         s.playOnAwake = false;
         s.spatialBlend = 0f;
         s.volume = 0f;
+        s.priority = 32;   // (hudba: pri hodne zvucich se neztisi misto efektu)
         return s;
     }
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Music.Auto();
         if (source == null || clip == null) return;
         var cam = Camera.main;
         Vector3 p = cam != null ? cam.transform.position : Vector3.zero;

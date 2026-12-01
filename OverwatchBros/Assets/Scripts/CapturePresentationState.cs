@@ -5,6 +5,7 @@ using Unity.Netcode;
 public struct CapturePresentationState : INetworkSerializable, IEquatable<CapturePresentationState>
 {
     public const int Taken=1, Defended=2, GoalReached=3, SwitchSides=4, NextPoint=5;
+    public const int PushRoundOver=6, PushSwitch=7;   // tlacenice: konec 1. kola, vymena stran
     public int kind, point, team, next;
     public double started;
     public float duration;

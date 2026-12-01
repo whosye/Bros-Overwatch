@@ -32,6 +32,7 @@ public class BellyJiggle : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.PlayerJiggle.Auto();
         float dt = Time.deltaTime;
         Vector3 pos = parent.position;
         if (!tracking || dt <= 0f || dt > 0.1f || (pos - lastPos).sqrMagnitude > 4f)

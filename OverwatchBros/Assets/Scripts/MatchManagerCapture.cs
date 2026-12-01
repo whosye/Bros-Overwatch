@@ -147,7 +147,13 @@ public partial class MatchManager
     // Kam se ma hrac daneho tymu ozivit. False = pouzij puvodni spawn ze sceny.
     public bool TryGetSpawn(int team, out Vector3 position)
     {
-        position = customSpawn[Mathf.Clamp(team, 0, 1)];
+        team = Mathf.Clamp(team, 0, 1);
+        // Tlacenice: zakladna strany, na ktere tym v tomto kole je (2. kolo = vymenene) - primo ze sitove promenne
+        // (plati u vsech hned, i u pozde pripojenych), ne z kopie poslane zvlast zpravou.
+        if (IsPushMode && !IsLobby && PushRoute.Active != null
+            && PushRoute.Active.TryGetSpawn(PushSide(team, pushSwapped.Value), 0, out position))
+            return true;
+        position = customSpawn[team];
         return customSpawns;
     }
 
@@ -155,21 +161,22 @@ public partial class MatchManager
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Match.Auto();
         if (IsSpawned && IsServer)
         {
-            ServerAttackTick();
-            ServerPushTick();
-            ServerPickupTick();
-            ServerBoilerTick();
-            ServerTractorTick();
-            ServerGollumUpdate();
-            ServerBanterTick();
+            using (PerfMarkers.MatchAttack.Auto()) ServerAttackTick();
+            using (PerfMarkers.MatchPush.Auto()) ServerPushTick();
+            using (PerfMarkers.MatchPickups.Auto()) ServerPickupTick();
+            using (PerfMarkers.MatchBoiler.Auto()) ServerBoilerTick();
+            using (PerfMarkers.MatchTractor.Auto()) ServerTractorTick();
+            using (PerfMarkers.MatchGollum.Auto()) ServerGollumUpdate();
+            using (PerfMarkers.MatchBanter.Auto()) ServerBanterTick();
         }
 
-        CapturePointView.Sync(this);
-        RingCooldownTick();
-        RingWorldView.Sync(this);
-        SpawnZone.Sync(this);
+        using (PerfMarkers.MatchPointView.Auto()) CapturePointView.Sync(this);
+        using (PerfMarkers.MatchRing.Auto()) RingCooldownTick();
+        using (PerfMarkers.MatchRingView.Auto()) RingWorldView.Sync(this);
+        using (PerfMarkers.MatchSpawnZone.Auto()) SpawnZone.Sync(this);
     }
 
     // Vyska, pod kterou je hrac "mimo mapu" a zemre: 20 m pod nizsi ze zakladen

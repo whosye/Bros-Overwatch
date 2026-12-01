@@ -31,6 +31,7 @@ public class InfraAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || ability == null) return;
         if (!HeroInput.Pressed(this, HeroInput.Key.Q) || !HeroInput.Locked(this)) return;
         if (fpc.InputBlocked || !CanUse) return;

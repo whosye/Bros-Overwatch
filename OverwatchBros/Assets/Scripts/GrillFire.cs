@@ -37,6 +37,7 @@ public class GrillFire : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapLife.Auto();
         float time = Time.time;
         foreach (var f in flameParts)
         {

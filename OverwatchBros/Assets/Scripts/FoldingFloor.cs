@@ -57,6 +57,7 @@ public class FoldingFloor : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         if (Time.time >= nextCheck)
         {
             nextCheck = Time.time + 0.2f;

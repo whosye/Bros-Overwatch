@@ -343,7 +343,7 @@ public class FirstPersonController : NetworkBehaviour
     // Nasobek citlivosti mysi (pribliseni dalekohledem ji snizi, aby se dalo presne mirit).
     public float LookScale { get; set; } = 1f;
 
-    // Uspani (Annina sipka): jako omraceni bez oslepeni, ale zasah hrace hned probudi.
+    // Uspani (Davidova sipka): jako omraceni bez oslepeni; zasah ho neprobudi (predcasne konci jen Sindelovou ocistou - ServerWake).
     float serverSleepUntil;
     public bool ServerSleeping => IsServer && Time.time < serverSleepUntil;
 
@@ -658,6 +658,7 @@ public class FirstPersonController : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.PlayerMovement.Auto();
         // mrtve telo nebrani zivym v ceste (kolize mezi kapslemi se vypne, dokud je jeden z dvojice mrtvy)
         UpdateCorpseCollisions();
 
@@ -761,6 +762,7 @@ public class FirstPersonController : NetworkBehaviour
     // spolujezdec: dorovnat na vlek az po pohybu traktoru (at se netrese o snimek pozadu)
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.PlayerMovement.Auto();
         if (IsOwner && riding && Tractor.Instance != null)
             transform.position = Tractor.Instance.SeatPosition;
     }

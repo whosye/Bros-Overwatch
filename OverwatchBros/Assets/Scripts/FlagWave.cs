@@ -36,6 +36,7 @@ public class FlagWave : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapLife.Auto();
         if (mesh == null) return;
 
         float time = Time.time * speed;

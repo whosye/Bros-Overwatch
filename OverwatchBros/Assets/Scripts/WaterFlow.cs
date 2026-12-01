@@ -88,6 +88,7 @@ public class WaterFlow : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapLife.Auto();
         if (material == null || !material.HasProperty("_BaseMap")) return;
         Vector2 offset = pond
             ? new Vector2(Mathf.Sin(Time.time * 0.35f) * 0.15f, Time.time * 0.03f)

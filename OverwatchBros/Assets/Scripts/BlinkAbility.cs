@@ -33,6 +33,7 @@ public class BlinkAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || ability == null) return;
 
         // Nabiti se doplnuji jedno po druhem.

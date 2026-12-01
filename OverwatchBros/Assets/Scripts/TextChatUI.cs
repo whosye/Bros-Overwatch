@@ -157,6 +157,7 @@ public sealed class TextChatUI:MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Ui.Auto();
         if(panel==null) return;
         bool ready=Ready;
         if(!ready)

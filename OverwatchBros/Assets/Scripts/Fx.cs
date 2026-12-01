@@ -403,6 +403,7 @@ public class FxLifetime : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         age += Time.deltaTime;
         if (flash != null)
             flash.intensity = Mathf.Lerp(12f, 0f, age / flashTime);
@@ -426,6 +427,7 @@ public class TracerFade : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         age += Time.deltaTime;
         float k = 1f - Mathf.Clamp01(age / seconds);
         line.startColor = new Color(start.r, start.g, start.b, start.a * k);

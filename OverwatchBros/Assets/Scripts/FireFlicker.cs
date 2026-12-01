@@ -22,6 +22,7 @@ public class FireFlicker : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapLife.Auto();
         float n = Mathf.PerlinNoise(seed, Time.time * speed);
         if (fireLight != null)
             fireLight.intensity = baseIntensity + (n - 0.5f) * 2f * amount;

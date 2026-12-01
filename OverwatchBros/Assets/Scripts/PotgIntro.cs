@@ -123,6 +123,12 @@ public partial class PotgIntro : MonoBehaviour
     // Vraci false, kdyz scenku nejde postavit (hrdina bez modelu) - pak se ukaze obycejna cerna karta.
     public static bool Play(int heroIndex, bool asPreview = false)
     {
+        using (PerfMarkers.PotgScene.Auto())
+            return PlayScene(heroIndex, asPreview);
+    }
+
+    static bool PlayScene(int heroIndex, bool asPreview)
+    {
         var definition = HeroRegistry.Get(heroIndex);
         if (definition == null || definition.characterPrefab == null) return false;
 

@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
-// Rozhovory hrdinu: kdyz stoji dva urceni hrdinove u sebe (a zrovna nebojuji), je sance, ze spolu prohodi par vet.
+// Rozhovory hrdinu: kdyz stoji dva urceni hrdinove ze stejneho tymu u sebe (a zrovna nebojuji), je sance, ze spolu
+// prohodi par vet.
 // Nahravky jsou v Resources/Banter/<rozhovor>/ a jdou po sobe podle jmena: "1_max", "2_honza", "3_max"...
 // (cislo = poradi, za podtrzitkem jmeno hero assetu toho, kdo mluvi). Ridi server, hraji vsichni klienti.
 public partial class MatchManager
@@ -48,6 +49,8 @@ public partial class MatchManager
                 foreach (var b in heroes)
                 {
                     if (b == a || !CanBanter(b, second)) continue;
+                    // rozhovor jen mezi spoluhraci (souperi spolu nepovidaji - na to jsou hlasky pri zasahu)
+                    if (!Combat.SameTeam(a.gameObject, b.gameObject)) continue;
                     if (Vector3.Distance(a.transform.position, b.transform.position) > BanterDistance) continue;
                     if (Random.value > BanterChance) continue;
 

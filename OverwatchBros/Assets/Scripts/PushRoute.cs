@@ -7,7 +7,9 @@ using UnityEngine;
 //  Stred (Length / 2) = start Honzy, Yarisy obou tymu stoji 'robotOffset' pred nim a za nim.
 //  Tym 0 tlaci svuj Yaris k s = Length, tym 1 svuj k s = 0.
 //  Checkpointy: 'checkpoints' metru od startu Yarisu tymu (na strane soupere).
-//  Spawny: deti skupiny 'spawns' se jmeny Spawn_T{tym}_{uroven} (0 = zakladna, 1.. = po checkpointu).
+//  Spawny: deti skupiny 'spawns' se jmeny Spawn_T{strana}_{uroven}. Hraje se jen se zakladnami (uroven 0):
+//  strana 0 = zakladna u s = 0, strana 1 u s = Length; ve 2. kole se tymy prohodi (MatchManager.PushSide).
+//  Znacky vyssich urovni (driv spawn po checkpointu) se nepouzivaji.
 // V editoru je trasa videt (Gizmos): cara, koridor, checkpointy, spawny.
 public class PushRoute : MonoBehaviour
 {
@@ -133,9 +135,15 @@ public class PushRoute : MonoBehaviour
         signature = sum;
         signatureCount = points.Count;
         signatureRadius = cornerRadius;
+        length = Sample(points, cornerRadius, samples);
+    }
+
+    // Lomena cara 'points' se zaoblenymi rohy -> rovnomerne vzorky po 'Step' metrech do 'samples', vraci delku.
+    // (Stejne pocita i nahled navrhu trasy v editoru - PushRouteDraft.)
+    public static float Sample(List<Vector3> points, float cornerRadius, List<Vector3> samples)
+    {
         samples.Clear();
-        length = 0f;
-        if (points.Count < 2) return;
+        if (points.Count < 2) return 0f;
 
         // lomena cara se zaoblenymi rohy (kvadraticka krivka s ridicim bodem v rohu)
         var dense = new List<Vector3> { points[0] };
@@ -175,11 +183,10 @@ public class PushRoute : MonoBehaviour
                 pos += Step;
             }
             carried = segment - (pos - Step);
-            length += segment;
         }
         if (Vector3.Distance(samples[samples.Count - 1], dense[dense.Count - 1]) > 0.01f)
             samples.Add(dense[dense.Count - 1]);
-        length = (samples.Count - 1) * Step;
+        return (samples.Count - 1) * Step;
     }
 
     Vector3 EndDirection(bool end)

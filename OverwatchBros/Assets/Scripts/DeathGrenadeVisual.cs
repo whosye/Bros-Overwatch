@@ -33,6 +33,7 @@ public class DeathGrenadeVisual : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         age += Time.deltaTime;
 
         float t = Mathf.Clamp01(age / FlightTime);

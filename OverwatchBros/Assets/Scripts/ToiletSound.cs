@@ -47,12 +47,13 @@ public class ToiletSound : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         var network = NetworkManager.Singleton;
         if (network == null || !network.IsListening || clips == null || clips.Length == 0) return;
 
         if (!roomMeasured) MeasureRoom();
         Vector3 seat = transform.position;
-        foreach (var player in FindObjectsByType<PlayerHero>())
+        foreach (var player in PlayerHero.Spawned)
         {
             if (player == null || !player.IsSpawned) continue;
             ulong id = player.NetworkObjectId;

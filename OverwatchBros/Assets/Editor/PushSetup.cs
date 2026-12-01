@@ -290,11 +290,29 @@ public static class PushSetup
         go.transform.position = Origin + new Vector3(-8.5f, 0f, 41f);
         var route = go.AddComponent<PushRoute>();
         report.AppendLine("Trasa:");
-        // body na zemi; kde se teren mezi rohy vlni (zapadni cast), pribude bod kazdych <= 5 m (Yaris jede po zemi)
-        var points = new List<Vector3>();
-        for (int i = 0; i < RoutePoints.Length; i++)
+        var corners = new List<Vector3>();
+        foreach (var p in RoutePoints) corners.Add(Origin + new Vector3(p.x, 0f, p.y));
+        var points = DensePoints(corners);
+        for (int i = 0; i < points.Count; i++)
         {
-            Vector3 corner = RouteGround(Origin + new Vector3(RoutePoints[i].x, 0f, RoutePoints[i].y));
+            var node = new GameObject($"Bod_{i}");
+            node.transform.SetParent(go.transform, false);
+            node.transform.position = points[i];
+        }
+        report.AppendLine($"  {points.Count} bodu, vyska {MinY(points) - Origin.y:0.00} az {MaxY(points) - Origin.y:0.00} m");
+        report.AppendLine($"  delka {route.Length:0.0} m, START (stred) {route.Center:0.0} m = {route.Point(route.Center) - Origin} (Domasov souradnice)");
+        report.AppendLine($"  checkpointy {string.Join(" / ", route.checkpoints)} m od startu Yarisu");
+        return route;
+    }
+
+    // Body trasy z rohu (svet): na zemi; kde se teren mezi rohy vlni (zapadni cast), pribude bod kazdych <= 5 m
+    // (Yaris jede po zemi).
+    static List<Vector3> DensePoints(IList<Vector3> corners)
+    {
+        var points = new List<Vector3>();
+        for (int i = 0; i < corners.Count; i++)
+        {
+            Vector3 corner = RouteGround(corners[i]);
             if (i > 0)
             {
                 Vector3 from = points[points.Count - 1];
@@ -305,7 +323,7 @@ public static class PushSetup
                 if (uneven)
                 {
                     // (u rohu nech 6 m volno - zaobleni zatacky)
-                    float startGap = i - 1 > 0 ? 6f : 0f, endGap = i < RoutePoints.Length - 1 ? 6f : 0f;
+                    float startGap = i - 1 > 0 ? 6f : 0f, endGap = i < corners.Count - 1 ? 6f : 0f;
                     int pieces = Mathf.CeilToInt((segment - startGap - endGap) / 5f);
                     for (int k = 0; k <= pieces && pieces > 0; k++)
                     {
@@ -317,16 +335,128 @@ public static class PushSetup
             }
             points.Add(corner);
         }
-        for (int i = 0; i < points.Count; i++)
+        return points;
+    }
+
+    // ---------------- navrh trasy -> trasa ----------------
+
+    // Prepise body skutecne trasy (Tlacenice/Trasa) podle nahledu NavrhTrasy (PushRouteDraft, BrosOverwatch >
+    // Tlacenice > Nahled navrhu trasy). Okoli se neuklizi a poklopy se nepridavaji (rucni upravy mapy zustanou,
+    // vstupy do tunelu zustanou otevrene) - co Yarisu nebo Honzovi prekazi, vypise hned potom QA audit.
+    // Spawny se nemeni. Ctrl+Z vrati puvodni body.
+    [MenuItem("BrosOverwatch/Tlacenice/Pouzit navrh trasy (NavrhTrasy -> Trasa)")]
+    static void ApplyDraft()
+    {
+        if (EditorApplication.isPlaying) { Debug.LogWarning("[Tlacenice] Nejdriv ukonci Play."); return; }
+        var copyGo = FindRoot(CopyName);
+        var group = copyGo != null ? copyGo.transform.Find(GroupName) : null;
+        var routeTransform = group != null ? group.Find("Trasa") : null;
+        var route = routeTransform != null ? routeTransform.GetComponent<PushRoute>() : null;
+        var draft = group != null ? group.Find("NavrhTrasy") : null;
+        if (route == null || draft == null)
         {
-            var node = new GameObject($"Bod_{i}");
-            node.transform.SetParent(go.transform, false);
-            node.transform.position = points[i];
+            Debug.LogWarning("[Tlacenice] Nejdriv BrosOverwatch > Tlacenice > Nahled navrhu trasy (zobrazit).");
+            return;
         }
-        report.AppendLine($"  {points.Count} bodu, vyska {MinY(points) - Origin.y:0.00} az {MaxY(points) - Origin.y:0.00} m");
-        report.AppendLine($"  delka {route.Length:0.0} m, START (stred) {route.Center:0.0} m = {route.Point(route.Center) - Origin} (Domasov souradnice)");
-        report.AppendLine($"  checkpointy {string.Join(" / ", route.checkpoints)} m od startu Yarisu");
-        return route;
+        var nodes = new List<Transform>();
+        foreach (Transform child in draft)
+            if (child.name.StartsWith("Bod_")) nodes.Add(child);
+        nodes.Sort((a, b) => BodIndex(a).CompareTo(BodIndex(b)));
+        if (nodes.Count < 2) { Debug.LogWarning("[Tlacenice] Navrh trasy ma mene nez 2 body."); return; }
+        var corners = new List<Vector3>();
+        foreach (var node in nodes) corners.Add(node.position);
+
+        Undo.IncrementCurrentGroup();
+        int undo = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName("Tlacenice - navrh trasy");
+        var report = new StringBuilder();
+        bool wasActive = copyGo.activeSelf;
+        copyGo.SetActive(true);
+        Physics.SyncTransforms();
+        try
+        {
+            float before = route.Length;
+            var points = DensePoints(corners);
+            var old = new List<GameObject>();
+            foreach (Transform child in route.transform)
+                if (child.name.StartsWith("Bod_")) old.Add(child.gameObject);
+            foreach (var go in old) Undo.DestroyObjectImmediate(go);
+            for (int i = 0; i < points.Count; i++)
+            {
+                var node = new GameObject($"Bod_{i}");
+                Undo.RegisterCreatedObjectUndo(node, "Tlacenice");
+                node.transform.SetParent(route.transform, false);
+                node.transform.position = points[i];
+            }
+            Physics.SyncTransforms();
+            report.AppendLine($"Trasa podle navrhu: {corners.Count} rohu -> {points.Count} bodu, delka {before:0.0} -> {route.Length:0.0} m, "
+                + $"START {route.Point(route.Center) - copyGo.transform.position} (Domasov souradnice).");
+            report.AppendLine("Okoli trasy se neuklizelo a vstupy do tunelu zustaly otevrene - co prekazi, ukaze QA audit (dalsi zprava).");
+        }
+        finally
+        {
+            copyGo.SetActive(wasActive);
+        }
+        Undo.CollapseUndoOperations(undo);
+        EditorSceneManager.MarkSceneDirty(copyGo.scene);
+        Debug.Log($"[Tlacenice] {report}");
+        Audit();
+    }
+
+    static int BodIndex(Transform node) => int.TryParse(node.name.Substring(4), out int index) ? index : 0;
+
+    // ---------------- neviditelna hranice v zapadnim plotu ----------------
+
+    // V utoku je stara zapadni hranice Domasova (rada stromu s dirami) neviditelnou zdi (KonceptUtoku/Diry/
+    // HraniceRozdelena/Hranice, 22 m vysoko) - pruchod jen dirami s branami. V tlacenici se hraje na obou stranach
+    // a diry jsou otevrene: zed jen zastavovala strely mezi stromy a hrace v mezere, kde byl v kopii rucne odstraneny
+    // zivy plot. Vypne celou tuto hranici - jen v kopii (puvodni Domasov pro utok ji ma dal). Vypnute kusy se
+    // preskoci, Ctrl+Z vrati. (Neviditelne steny v samotnych dirach - Zavreno - jsou brany utoku, v tlacenici
+    // otevrene; vnejsi okraje mapy - LesniHranice/HraniceProHrace, Orez - zustavaji.)
+    [MenuItem("BrosOverwatch/Tlacenice/Vypnout neviditelnou hranici v zapadnim plotu (kolize)")]
+    static void DisableWestBoundary()
+    {
+        if (EditorApplication.isPlaying) { Debug.LogWarning("[Tlacenice] Nejdriv ukonci Play."); return; }
+        var copyGo = FindRoot(CopyName);
+        var copy = copyGo != null ? copyGo.transform : null;
+        var parts = copy != null ? copy.Find("KonceptUtoku/Diry/HraniceRozdelena") : null;
+        if (parts == null) { Debug.LogWarning("[Tlacenice] V kopii neni KonceptUtoku/Diry/HraniceRozdelena."); return; }
+
+        Undo.IncrementCurrentGroup();
+        int undo = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName("Tlacenice - hranice v plotu");
+        var report = new StringBuilder();
+        int disabled = 0;
+        foreach (Transform piece in parts)
+        {
+            if (!piece.gameObject.activeSelf || piece.GetComponent<Collider>() == null) continue;
+            LocalZ(copy, piece.GetComponent<BoxCollider>(), out float z0, out float z1);
+            Undo.RecordObject(piece.gameObject, "Tlacenice");
+            piece.gameObject.SetActive(false);
+            disabled++;
+            report.AppendLine($"  {piece.name}: z {z0:0.0}..{z1:0.0}");
+        }
+        Undo.CollapseUndoOperations(undo);
+        if (disabled > 0) EditorSceneManager.MarkSceneDirty(copyGo.scene);
+        Debug.Log(disabled > 0
+            ? $"[Tlacenice] Neviditelna hranice v zapadnim plotu vypnuta ({disabled} kusu, jen v {CopyName}). Uloz scenu (Ctrl+S).\n{report}"
+            : "[Tlacenice] Neviditelna hranice v zapadnim plotu uz je v kopii vypnuta - nic se nemenilo.");
+    }
+
+    // Rozsah z kolize (v souradnicich kopie) - i kdyz je kopie ve scene vypnuta (Collider.bounds by byly prazdne).
+    static void LocalZ(Transform root, BoxCollider box, out float z0, out float z1)
+    {
+        z0 = z1 = 0f;
+        if (box == null) return;
+        z0 = float.MaxValue;
+        z1 = float.MinValue;
+        for (int i = 0; i < 8; i++)
+        {
+            var corner = new Vector3((i & 1) == 0 ? -0.5f : 0.5f, (i & 2) == 0 ? -0.5f : 0.5f, (i & 4) == 0 ? -0.5f : 0.5f);
+            float z = root.InverseTransformPoint(box.transform.TransformPoint(box.center + Vector3.Scale(box.size, corner))).z;
+            z0 = Mathf.Min(z0, z);
+            z1 = Mathf.Max(z1, z);
+        }
     }
 
     // Zem pod bodem trasy: nejvyssi velka plocha (teren, dlazdice, poklop) - ne bedna, seno ani tunel pod zemi.

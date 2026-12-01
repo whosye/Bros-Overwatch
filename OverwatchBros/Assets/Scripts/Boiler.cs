@@ -113,6 +113,7 @@ public class Boiler : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         var match = MatchManager.Instance;
         bool live = match != null && match.IsSpawned;
         bool heating = live && match.BoilerHeating;

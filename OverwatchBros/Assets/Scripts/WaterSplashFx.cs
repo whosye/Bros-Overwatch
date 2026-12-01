@@ -30,6 +30,7 @@ public class WaterSplashFx : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         bool surfing = fpc != null && fpc.IsSpawned && fpc.waterSurfing.Value && !fpc.IsDead;
         Vector3 feet = transform.position + Vector3.up * 0.12f;
 
@@ -233,6 +234,7 @@ public class WaterRing : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         age += Time.deltaTime;
         float t = (age - delay) / Mathf.Max(0.05f, seconds);
         if (t < 0f) return;

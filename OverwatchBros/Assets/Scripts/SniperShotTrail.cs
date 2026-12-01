@@ -113,6 +113,7 @@ public sealed class SniperShotTrail : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         age += Time.deltaTime;
         if (age >= Lifetime || replay != ReplayPlayer.Active)
         {

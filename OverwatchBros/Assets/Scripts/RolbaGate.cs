@@ -53,6 +53,7 @@ public class RolbaGate : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         var match = MatchManager.Instance;
         bool live = match != null && match.IsSpawned;
         bool broken = live && match.rolbaGateBroken.Value;
@@ -134,6 +135,7 @@ public class RolbaGate : MonoBehaviour
 
         void Update()
         {
+            using var perfScope = PerfMarkers.MapObjects.Auto();
             velocity += Physics.gravity * Time.deltaTime;
             transform.position += velocity * Time.deltaTime;
             if (transform.position.y < groundY)

@@ -149,6 +149,7 @@ public class Tractor : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapLife.Auto();
         var match = MatchManager.Instance;
         // (v lobby se nejezdi - i kdyby v MatchManageru zustal ridic z minule hry)
         var driver = match != null && match.IsSpawned && !match.IsLobby ? Driver(match) : null;

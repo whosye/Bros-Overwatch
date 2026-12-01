@@ -45,6 +45,7 @@ public class RecallAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (ability == null) return;
 
         if (Time.time >= nextSample)

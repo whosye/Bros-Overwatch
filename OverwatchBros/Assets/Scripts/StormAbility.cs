@@ -51,6 +51,7 @@ public class StormAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (IsOwner)
             OwnerUpdate();
 
@@ -392,6 +393,7 @@ public class StormVisual : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         age += Time.deltaTime;
         transform.position += direction * speed * Time.deltaTime;
 

@@ -76,6 +76,11 @@ public class ReplayFrame
     public sbyte matchPoint = -1;
     public float buffFastCooldown, buffInvulnerable, buffTramal;
     public float buffRampage;     // zbyvajici RAMPAGE hrace, z jehoz pohledu se prehrava (HUD - BuffUI)
+    // Tlacenice: kde byl Honza a oba Yarisy na trase (s, jak je hrac videl; -1 = jiny rezim), rychlost Honzy,
+    // komu patril a co delal - v POTG stoji tam, kde tehdy
+    public float pushRobot = -1f, pushCar0 = -1f, pushCar1 = -1f, pushRate;
+    public sbyte pushOwner = -1, pushState;
+    public bool pushSwapped;   // 2. kolo tlacenice (strany vymenene - Yarisy jedou opacne)
 
     public List<ReplayObjectState> objects = new List<ReplayObjectState>();
 }
@@ -146,7 +151,7 @@ public class ReplayEvent
 
 public class ReplayClip
 {
-    public const int Version = 8;   // 8: RAMPAGE (aura, ikona, hlasky)   // 7: Viktorovy bryle u kazdeho hrace
+    public const int Version = 10;   // 10: vymena stran v tlacenici   // 9: Honza a Yarisy tlacenice   // 8: RAMPAGE (aura, ikona, hlasky)   // 7: Viktorovy bryle u kazdeho hrace
     //   // 6: bod, o ktery se hralo (podlaha a zabrany v zaznamu)   // 5: natazeni luku u kazdeho hrace
 
     public int povId;
@@ -157,12 +162,15 @@ public class ReplayClip
 
     // ---------------- zapis ----------------
 
+    // Zapis i cteni jdou pres pamet a komprimuje se najednou: BinaryWriter / BinaryReader primo nad GZipStream volal
+    // zlib zvlast pro kazde cislo (stovky tisic volani) - na konci zapasu se hra pred POTG zasekla skoro na 1 s.
+    // (format dat je porad stejny gzip - starsi buildy si klip prectou)
     public byte[] Serialize()
     {
-        using (var raw = new MemoryStream())
+        using (PerfMarkers.ClipSerialize.Auto())
+        using (var raw = new MemoryStream(256 * 1024))
         {
-            using (var gzip = new GZipStream(raw, System.IO.Compression.CompressionLevel.Optimal, true))
-            using (var w = new BinaryWriter(gzip))
+            using (var w = new BinaryWriter(raw, new System.Text.UTF8Encoding(false, true), true))
             {
                 w.Write(Version);
                 w.Write(povId);
@@ -181,15 +189,32 @@ public class ReplayClip
                 foreach (var e in events)
                     WriteEvent(w, e);
             }
-            return raw.ToArray();
+
+            using (var packed = new MemoryStream((int)raw.Length / 3 + 1024))
+            {
+                using (var gzip = new GZipStream(packed, System.IO.Compression.CompressionLevel.Fastest, true))
+                    gzip.Write(raw.GetBuffer(), 0, (int)raw.Length);
+                return packed.ToArray();
+            }
         }
     }
 
     public static ReplayClip Deserialize(byte[] data)
     {
-        using (var raw = new MemoryStream(data))
-        using (var gzip = new GZipStream(raw, CompressionMode.Decompress))
-        using (var r = new BinaryReader(gzip))
+        using (PerfMarkers.ClipDeserialize.Auto())
+        using (var raw = new MemoryStream(data.Length * 4))
+        {
+            using (var packed = new MemoryStream(data))
+            using (var gzip = new GZipStream(packed, CompressionMode.Decompress))
+                gzip.CopyTo(raw, 64 * 1024);
+            raw.Position = 0;
+            return Read(raw);
+        }
+    }
+
+    static ReplayClip Read(MemoryStream raw)
+    {
+        using (var r = new BinaryReader(raw, new System.Text.UTF8Encoding(false, true), true))
         {
             if (r.ReadInt32() != Version) return null;
 
@@ -338,6 +363,16 @@ public class ReplayClip
         w.Write(f.buffInvulnerable);
         w.Write(f.buffTramal);
         w.Write(f.buffRampage);
+        w.Write(f.pushRobot);
+        if (f.pushRobot >= 0f)
+        {
+            w.Write(f.pushCar0);
+            w.Write(f.pushCar1);
+            w.Write(f.pushRate);
+            w.Write(f.pushOwner);
+            w.Write(f.pushState);
+            w.Write(f.pushSwapped);
+        }
         var slots = f.slots ?? new ReplaySlot[0];
         w.Write((byte)slots.Length);
         foreach (var s in slots)
@@ -434,6 +469,16 @@ public class ReplayClip
         f.buffInvulnerable = r.ReadSingle();
         f.buffTramal = r.ReadSingle();
         f.buffRampage = r.ReadSingle();
+        f.pushRobot = r.ReadSingle();
+        if (f.pushRobot >= 0f)
+        {
+            f.pushCar0 = r.ReadSingle();
+            f.pushCar1 = r.ReadSingle();
+            f.pushRate = r.ReadSingle();
+            f.pushOwner = r.ReadSByte();
+            f.pushState = r.ReadSByte();
+            f.pushSwapped = r.ReadBoolean();
+        }
         f.slots = new ReplaySlot[r.ReadByte()];
         for (int i = 0; i < f.slots.Length; i++)
             f.slots[i] = new ReplaySlot

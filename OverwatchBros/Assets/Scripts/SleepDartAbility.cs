@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Annina uspavaci sipka (Shift): rychla sipka letici rovne. Prvniho zasazeneho nepritele trochu zrani ('power')
-// a uspi ho na 'duration' sekund (nemuze se hybat, strilet ani pouzivat schopnosti). Jakykoli zasah ho probudi.
+// a uspi ho na 'duration' sekund (nemuze se hybat, strilet ani pouzivat schopnosti). Zasah ho neprobudi (jen Sindelova ocista).
 // Spoluhrace a zdi neprochazi: sipka se zastavi o prvni prekazku, spoluhraci ji propousti.
 public class SleepDartAbility : NetworkBehaviour
 {
@@ -30,6 +30,7 @@ public class SleepDartAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || ability == null) return;
         if (!HeroInput.Pressed(this, HeroInput.Key.Shift) || !HeroInput.Locked(this)) return;
         if (fpc.InputBlocked || Time.time < nextUseTime) return;
@@ -172,6 +173,7 @@ public class SleepMarker : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (Time.time >= until)
         {
             gameObject.SetActive(false);

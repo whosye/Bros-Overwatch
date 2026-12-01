@@ -11,6 +11,7 @@ public class PlayerHUD : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Ui.Auto();
         if (health == null || weapon == null)
         {
             FindLocalPlayer();

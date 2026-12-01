@@ -39,6 +39,7 @@ public class ProjectileSim : MonoBehaviour
 
     void FixedUpdate()
     {
+        using var perfScope = PerfMarkers.Projectiles.Auto();
         if (shooter == null || !shooter.IsSpawned)
         {
             Destroy(gameObject);

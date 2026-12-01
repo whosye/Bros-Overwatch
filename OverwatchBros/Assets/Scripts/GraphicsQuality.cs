@@ -21,6 +21,7 @@ public static class GraphicsQuality
     static readonly float[] GrassDensity =  { 1f,     0.6f,    0.3f,  0f };   // nasobek puvodni hustoty
     static readonly float[] GrassDistance = { 1f,     0.65f,   0.4f,  0f };   // nasobek puvodni vzdalenosti
     static readonly float[] LodBias =       { 2f,     1.5f,    1f,    0.6f };
+    static readonly bool[] LampShadows =    { true,   true,    false, false };   // stiny bodovych svetel a reflektoru
 
     static UniversalRenderPipelineAsset original, runtime;
 
@@ -75,12 +76,25 @@ public static class GraphicsQuality
         }
         QualitySettings.lodBias = LodBias[q];
 
-        // hlavni (slunecni) svetlo bez stinu na "Brambore" (puvodni nastaveni si pamatuje)
-        foreach (var light in Object.FindObjectsByType<Light>())
+        // hlavni (slunecni) svetlo bez stinu na "Brambore"; lampy (bodova svetla a reflektory) bez stinu na Nizke
+        // a Brambore - kazda lampa se stiny kresli okolni scenu znovu (bodova az 6x), na Domasove az 93 stinovych map
+        // v jednom snimku. Puvodni nastaveni si pamatuje (i u svetel v prave neaktivnich mapach).
+        foreach (var light in Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
         {
-            if (light.type != LightType.Directional) continue;
-            if (!sunShadows.ContainsKey(light)) sunShadows[light] = light.shadows;
-            light.shadows = ShadowDist[q] > 0f ? sunShadows[light] : LightShadows.None;
+            if (light.type == LightType.Directional)
+            {
+                if (!sunShadows.ContainsKey(light)) sunShadows[light] = light.shadows;
+                light.shadows = ShadowDist[q] > 0f ? sunShadows[light] : LightShadows.None;
+            }
+            else if (light.type == LightType.Point || light.type == LightType.Spot)
+            {
+                if (!lampShadows.ContainsKey(light))
+                {
+                    if (light.shadows == LightShadows.None) continue;   // (lampy bez stinu se nehlidaji)
+                    lampShadows[light] = light.shadows;
+                }
+                light.shadows = LampShadows[q] ? lampShadows[light] : LightShadows.None;
+            }
         }
 
         // trava a detaily terenu
@@ -111,6 +125,10 @@ public static class GraphicsQuality
 
     static readonly System.Collections.Generic.Dictionary<Terrain, (float, float)> terrainGrass = new System.Collections.Generic.Dictionary<Terrain, (float, float)>();
     static readonly System.Collections.Generic.Dictionary<Light, LightShadows> sunShadows = new System.Collections.Generic.Dictionary<Light, LightShadows>();
+    static readonly System.Collections.Generic.Dictionary<Light, LightShadows> lampShadows = new System.Collections.Generic.Dictionary<Light, LightShadows>();
+
+    // Mela lampa puvodne stiny (i kdyz je ted na nizsi kvalite vypnute)? - LampZoneCulling
+    public static bool WasShadowLamp(Light light) => lampShadows.ContainsKey(light);
     static readonly System.Collections.Generic.HashSet<UniversalAdditionalCameraData> postOff = new System.Collections.Generic.HashSet<UniversalAdditionalCameraData>();
 
     // Nove kamery (hrac, zaznam, uvod POTG) dostanou nastaveni do vteriny.

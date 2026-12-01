@@ -730,19 +730,13 @@ public class HudUI
         // Natazeni luku: pruh pod zamerovacem.
         float charge = d.charge;
         bool showCharge = charge > 0.01f;
-        if (chargeBar.activeSelf != (showCharge || d.rage > 0.005f))
-            chargeBar.SetActive(showCharge || d.rage > 0.005f);
+        // (hnev Odvety ma Pova ve vlastnim pruhu pod blokem - BlockRageBarsUI)
+        if (chargeBar.activeSelf != showCharge)
+            chargeBar.SetActive(showCharge);
         if (showCharge)
         {
             chargeFill.rectTransform.sizeDelta = new Vector2(156f * charge, 6f);
             chargeFill.color = charge >= 0.999f ? UiKit.Accent : Color.white;
-        }
-        // Pova (Odveta): stejny pruh oranzove = kolik hnevu je v sekyrkach; nabito = pulzuje
-        else if (d.rage > 0.005f)
-        {
-            chargeFill.rectTransform.sizeDelta = new Vector2(156f * Mathf.Clamp01(d.rage), 6f);
-            float pulse = d.rageReady ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * Mathf.Lerp(5f, 14f, d.rage)) : 0.45f;
-            chargeFill.color = new Color(1f, Mathf.Lerp(0.55f, 0.35f, d.rage), 0.1f, pulse);
         }
 
         // Mosinuv tanec: pruh se vyprazdnuje; posledni 1,5 s blika

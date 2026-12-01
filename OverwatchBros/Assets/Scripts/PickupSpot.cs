@@ -204,6 +204,7 @@ public class PickupSpot : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Pickups.Auto();
         var match = MatchManager.Instance;
         // (v POTG / killcamu podle zaznamu, ne podle stavu po zapase)
         bool available = ReplayPlayer.Active ? ReplayPlayer.PickupAvailable(Index) : match == null || match.PickupAvailable(Index);

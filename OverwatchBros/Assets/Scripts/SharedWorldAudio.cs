@@ -3,14 +3,19 @@ using Unity.Netcode;
 using UnityEngine;
 
 // Each client reads the same timeline; spatial volume and filtering remain local.
+// Rozjeti se spolecnym casem se meri hodinami zvuku (dspTime od naplanovaneho startu), NE pres source.timeSamples:
+// hudba jeskyne, prstenu i galerie se streamuje z disku a posun streamu chvili trva - oprava o 0,16 s ji tak znovu
+// opozdila a hudba preskakovala kazde 2 s. Hodiny zvuku a spolecny cas se rozchazeji jen velmi pomalu (opravi se
+// jednim novym naplanovanim, vetsinou nikdy).
 sealed class SharedWorldAudio
 {
     const double Lead = 0.15;
+    const double StreamLead = 0.4;   // stream se musi pred startem nacist z disku
     const double CheckInterval = 2.0;
-    const double MaxDrift = 0.16;
+    const double MaxDrift = 0.35;
     AudioClip activeClip;
     NetworkManager activeNetwork;
-    double scheduledAt, nextCheck;
+    double scheduledAt, scheduledServer, nextCheck;
 
     public static double TimeNow => ReadTime(out _);
 
@@ -43,40 +48,35 @@ sealed class SharedWorldAudio
 
         double now = AudioSettings.dspTime;
         double serverTime = ReadTime(out var network);
-        bool afterStart = now >= scheduledAt + Lead;
-        if (activeClip != clip || activeNetwork != network ||
-            (afterStart && (!source.isPlaying || (paired != null && !paired.isPlaying))))
+        bool afterStart = now >= scheduledAt + 0.5;   // (stream muze chvili po startu jeste nacitat)
+        bool restart = activeClip != clip || activeNetwork != network ||
+            (afterStart && (!source.isPlaying || (paired != null && !paired.isPlaying)));
+        if (!restart && network != null && now >= nextCheck)
         {
-            source.Stop();
-            if (paired != null) paired.Stop();
-            activeClip = clip;
-            activeNetwork = network;
-            scheduledAt = now + Lead;
-            nextCheck = scheduledAt + CheckInterval;
-            int sample = SampleAt(clip, serverTime + Lead);
-            source.timeSamples = sample;
-            if (paired != null) paired.timeSamples = sample;
-            source.PlayScheduled(scheduledAt);
-            if (paired != null) paired.PlayScheduled(scheduledAt);
-            return;
+            nextCheck = now + CheckInterval;
+            // kolik zvuk od startu odehral (hodiny zvuku) proti tomu, kolik mezitim ubehlo spolecneho casu
+            double drift = (now - scheduledAt) - (serverTime - scheduledServer);
+            restart = Math.Abs(drift) > MaxDrift;
         }
-        if (network == null || now < nextCheck) return;
-        nextCheck = now + CheckInterval;
-        int expected = SampleAt(clip, serverTime);
-        if (Drift(source, expected, clip) <= MaxDrift &&
-            (paired == null || Drift(paired, expected, clip) <= MaxDrift)) return;
-        source.timeSamples = expected;
-        if (paired != null) paired.timeSamples = expected;
+        if (!restart) return;
+
+        source.Stop();
+        if (paired != null) paired.Stop();
+        double lead = clip.loadType == AudioClipLoadType.Streaming ? StreamLead : Lead;
+        activeClip = clip;
+        activeNetwork = network;
+        scheduledAt = now + lead;
+        scheduledServer = serverTime + lead;
+        nextCheck = scheduledAt + CheckInterval;
+        int sample = SampleAt(clip, scheduledServer);
+        source.timeSamples = sample;
+        if (paired != null) paired.timeSamples = sample;
+        source.PlayScheduled(scheduledAt);
+        if (paired != null) paired.PlayScheduled(scheduledAt);
     }
 
     static int SampleAt(AudioClip clip, double time) =>
         (int)Phase(time * clip.frequency, clip.samples);
-
-    static double Drift(AudioSource source, int expected, AudioClip clip)
-    {
-        int distance = Math.Abs(source.timeSamples - expected);
-        return (double)Math.Min(distance, clip.samples - distance) / clip.frequency;
-    }
 
     public void Stop(AudioSource source, AudioSource paired = null)
     {

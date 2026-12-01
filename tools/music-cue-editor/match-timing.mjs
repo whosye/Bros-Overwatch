@@ -40,6 +40,12 @@ export async function readMatchTiming(assets) {
   const fadeOut = readNumber(view, '\\(duration-age\\)\\s*/\\s*#');
   const beforePotg = readNumber(match, 'WaitForSeconds\\(#\\)');
   const pushSetup = field(push, 'PushSetupSeconds');
+  const pushIntermission = field(push, 'PushIntermissionSeconds');
+  const pushBlack = field(push, 'PushBlackAt');
+  const pushOvertimeGrace = field(push, 'PushOvertimeGrace');
+  // 2. kolo tlacenice: od presunu hracu bezi odpocet prodlouzeny o zbytek zatmaveni
+  const pushNextSetup = fade - teleport + pushSetup;
+  const pushSwap = fade + pushIntermission;
   const nextSetup = fade - teleport + setup;
   const swap = fade + intermission;
   const fadeMarks = (start, length, move) => [
@@ -90,7 +96,14 @@ export async function readMatchTiming(assets) {
     `Se začátkem úvodní scénky nastoupí hudba a ve hře zazní hláška „Play of the Game“. Na buildup máš ${seconds(potgIntro)} u každého hrdiny. Pak začíná replay, běžně na ${seconds(potgReplay)}. Podle záznamu může být kratší nebo trvat až téměř ${seconds(potgMaxReplay)}. Po replayi následuje ${seconds(potgOutro)} zatmavení.`,
     [mark(0, 'Úvodní scénka · nástup hudby a hlášky'), mark(potgIntro, 'Konec buildupu · začátek replaye'),
       mark(potgFade, 'Začátek zatmavení při běžném replayi'), mark(potgTotal, 'Konec POTG při běžném replayi')]);
-  const nearEnd = readNumber(adaptive, 'route\\.Length,\\s*#') * 100;
+  const nearEnd = roundTime(field(adaptive, 'PushNearEndFraction') * 100);
+  const pushOverview = guide('Přehled od konce 1. kola',
+    `Časy od konce 1. kola tlačenice. Zatmavení s výsledkem trvá ${seconds(fade)}, mezihra ${seconds(pushIntermission)}. Pak druhé zatmavení: za tmy se vymění strany a po ${seconds(teleport)} se hráči přesunou na nové základny.`,
+    [mark(0, 'Konec 1. kola a začátek zatmavení'), mark(fade, 'Začíná mezihra'),
+      mark(pushSwap, 'Začíná výměna stran'), mark(pushSwap + pushBlack, 'Černá obrazovka · strany vyměněny'),
+      mark(pushSwap + teleport, 'Přesun hráčů a nástup odpočtové hudby'),
+      mark(pushSwap + fade, 'Obraz je zpátky, odpočet běží'),
+      mark(pushSwap + fade + pushSetup, 'Odemčení vozíku ve 2. kole')], null, false);
   const nextSetupGuide = guide('Odpočet po výměně stran',
     `Hudba odpočtu se spustí už při přesunu na spawn. Do běžného odpočtu zbývá ještě ${seconds(fade - teleport)} přechodu.`,
     [mark(0, 'Přesun hráčů a nástup úseku'), mark(fade - fadeOut - teleport, 'Začíná rozjasnění'),
@@ -159,7 +172,13 @@ export async function readMatchTiming(assets) {
       { id: 'push', label: 'Tlačenice', steps: [
         step('Odpočet do otevření', pushSetup, 'push.setup'), step('Odemčení vozíku', 8, 'push.start'),
         step('Dosažení checkpointu', 8, 'push.checkpoint'), step('Vozík blízko cíle', 12, 'push.near_end'),
-        step('Prodloužení', 8 + field(push, 'PushOvertimeGrace'), 'push.overtime', { fallback: 'push.near_end' }),
+        step('Prodloužení 1. kola', 8 + pushOvertimeGrace, 'push.overtime', { fallback: 'push.near_end' }),
+        step('Konec 1. kola, mezihra a výměna stran', pushSwap + teleport, 'push.intermission',
+          { fallback: 'attack.intermission' }),
+        step('Odpočet po výměně stran', pushNextSetup, 'push.setup'),
+        step('Odemčení vozíku ve 2. kole', 8, 'push.start'),
+        step('Vozík blízko cíle', 12, 'push.near_end'),
+        step('Prodloužení 2. kola', 8 + pushOvertimeGrace, 'push.overtime', { fallback: 'push.near_end' }),
         ...finish('push'),
       ] },
     ],
@@ -200,11 +219,28 @@ export async function readMatchTiming(assets) {
       'deathmatch.start': start('Hraje při spuštění zápasu. Deathmatch nemá pevný odpočet před otevřením.'),
       'deathmatch.near_end': [guide('Těsně před koncem', 'Začne, když vedoucímu týmu zbývá nejvýše čtvrtina cíle zaokrouhlená nahoru, maximálně 3 body. Délku určuje průběh hry.')],
       'deathmatch.results': results,
-      'push.setup': [fixed('První odpočet', 'Od začátku odpočtu do okamžiku, kdy se aktivuje vozík a spouští se úsek Start kola.', pushSetup, 'Odemčení vozíku · start kola')],
-      'push.start': start(beforeUnlock),
-      'push.checkpoint': [guide('Checkpoint', `Úsek zazní při dosažení checkpointu. ${seconds(field(push, 'PushCheckpointBonus'))} je bonus do herního časovače. Checkpoint hru nezastavuje.`)],
-      'push.near_end': [guide('Vozík blízko cíle', `Začne od ${nearEnd} % postupu kteréhokoli vozíku. Délku určuje průběh zápasu.`)],
-      'push.overtime': [guide('Prodloužení', `Celková délka závisí na hře. Po odchodu prohrávajícího týmu zbývá rezerva ${seconds(field(push, 'PushOvertimeGrace'))}.`)],
+      'push.setup': [
+        fixed('První odpočet', 'Od začátku odpočtu do okamžiku, kdy se aktivuje vozík a spouští se úsek Start kola.', pushSetup, 'Odemčení vozíku · start kola'),
+        guide('Odpočet po výměně stran',
+          `Ve 2. kole se úsek spustí už při přesunu hráčů na nové základny, ještě ve tmě. Do běžného odpočtu (${seconds(pushSetup)}) zbývá ${seconds(fade - teleport)} přechodu.`,
+          [mark(0, 'Přesun hráčů a nástup úseku'), mark(fade - fadeOut - teleport, 'Začíná rozjasnění'),
+            mark(fade - teleport, 'Obraz je zpátky, odpočet běží'), mark(pushNextSetup, 'Odemčení vozíku · start 2. kola')], pushNextSetup),
+        pushOverview,
+      ],
+      'push.start': start(`${beforeUnlock} Hraje při probuzení Honzy v 1. i ve 2. kole.`),
+      'push.checkpoint': [guide('Checkpoint', `Úsek zazní při dosažení checkpointu. ${seconds(field(push, 'PushCheckpointBonus'))} je bonus do časovače kola. Checkpoint hru nezastavuje ani neposouvá spawn.`)],
+      'push.near_end': [guide('Vozík blízko cíle', `Začne od ${nearEnd} % cesty kteréhokoli Yarisu do cíle kola, v obou kolech. Délku určuje průběh zápasu. Ve 2. kole může zápas skončit kdykoli dřív: jakmile tým vede o víc, než kolik soupeř ještě může dotlačit do cíle.`)],
+      'push.overtime': [guide('Prodloužení', `Celková délka závisí na hře. Po odchodu prohrávajícího týmu zbývá rezerva ${seconds(pushOvertimeGrace)}. Po 1. kole pak hned začíná úsek Konec 1. kola a výměna stran, po 2. kole konec zápasu. 2. kolo (a zápas) končí i předčasně, když už soupeř nemůže dohnat.`)],
+      'push.intermission': [
+        guide('Konec 1. kola a výměna stran',
+          `Začíná koncem 1. kola (vypršel čas, nebo Yaris dojel do cíle). Zatmavení s výsledkem ${seconds(fade)}, mezihra ${seconds(pushIntermission)} (hráči stojí), pak zatmavení výměny stran. Úsek hraje až do přesunu hráčů, potom převezme Odpočet do otevření. Když úsek chybí, hraje Mezihra z dobývání.`,
+          [mark(fadeIn, 'Úplně černá obrazovka · výsledek 1. kola'), mark(fade - fadeOut, 'Začíná rozjasnění'),
+            mark(fade, 'Obraz je zpátky · mezihra'), mark(pushSwap, 'Začíná zatmavení při výměně stran'),
+            mark(pushSwap + pushBlack, 'Černá obrazovka · strany vyměněny'),
+            mark(pushSwap + teleport, 'Přesun hráčů · odpočet 2. kola')],
+          pushSwap + teleport),
+        pushOverview,
+      ],
       'push.results': results,
       potg: [potgWindow],
     },

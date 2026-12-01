@@ -21,6 +21,7 @@ public class LightFlicker : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapLife.Auto();
         float t = Time.time * speed + seed;
         float n = Mathf.PerlinNoise(t, seed) * 0.7f + Mathf.PerlinNoise(t * 2.7f, seed + 10f) * 0.3f;   // 0..1
         float k = 1f - amount + n * amount * 2f;

@@ -64,6 +64,7 @@ public class HeroVoice : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.PlayerVoice.Auto();
         if (normalPitchFrom >= 0f && source != null)
         {
             if (!source.isPlaying || source.clip == null) normalPitchFrom = -1f;
@@ -149,6 +150,27 @@ public class HeroVoice : MonoBehaviour
             case VoiceKind.Hurt: return 1;
             default: return 0;
         }
+    }
+
+    // Hlasky hrdiny nacist dopredu na pozadi (pri vyberu hrdiny, PlayerHero) - prvni hlaska pak neceka na nacteni.
+    // Jen klipy s "Load In Background" (AudioBackgroundLoad): u ostatnich by se nacitalo na hlavnim vlakne.
+    static readonly HashSet<HeroDefinition> preloaded = new HashSet<HeroDefinition>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetPreloaded() => preloaded.Clear();
+
+    public static void Preload(HeroDefinition hero)
+    {
+        if (hero == null || !preloaded.Add(hero)) return;
+        foreach (VoiceKind kind in System.Enum.GetValues(typeof(VoiceKind)))
+            for (int slot = 0; slot < (kind == VoiceKind.Ability ? 5 : 1); slot++)
+            {
+                var lines = Lines(hero, kind, slot);
+                if (lines == null) continue;
+                foreach (var clip in lines)
+                    if (clip != null && clip.loadInBackground && clip.loadState == AudioDataLoadState.Unloaded)
+                        clip.LoadAudioData();
+            }
     }
 
     // slot: 0 = schopnost na Q, 1 = Shift, 2 = blok, 3 = treti schopnost (E), 4 = ctvrta schopnost (prave tlacitko)

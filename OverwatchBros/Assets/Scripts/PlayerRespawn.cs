@@ -86,6 +86,10 @@ public class PlayerRespawn : NetworkBehaviour
     void Teleport()
     {
         bool hasSpawn = TryFindSpawn(out Vector3 spawn);
+        var pushMatch = MatchManager.Instance;
+        if (pushMatch != null && pushMatch.IsPushMode && !pushMatch.IsLobby && IsOwner)
+            Debug.Log($"[Tlacenice] Oziveni {name} (tym {team.teamId.Value}, {pushMatch.round.Value}. kolo, strana {MatchManager.PushSide(team.teamId.Value, pushMatch.pushSwapped.Value)}): "
+                + (hasSpawn ? $"spawn {spawn:0}" : "zadny spawn"));
 
         var leap = GetComponent<LeapStrikeAbility>();
         if (leap != null)

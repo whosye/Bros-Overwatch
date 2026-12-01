@@ -31,6 +31,7 @@ public class KickAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || ability == null) return;
         if (!HeroInput.Pressed(this, HeroInput.Key.E) || !HeroInput.Locked(this)) return;
         if (fpc.InputBlocked || Time.time < nextUseTime) return;
@@ -100,6 +101,7 @@ public class KickAbility : NetworkBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (kickCameraUntil < 0f) return;
         if (Time.time >= kickCameraUntil || fpc.IsDead || fpc.CannotAct)
         {
@@ -240,6 +242,7 @@ public class FirstPersonKick : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (age < 0f || leg == null) return;
 
         age += Time.deltaTime;

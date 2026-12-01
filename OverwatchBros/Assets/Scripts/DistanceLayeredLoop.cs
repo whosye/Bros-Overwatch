@@ -54,6 +54,7 @@ public sealed class DistanceLayeredLoop : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapLife.Auto();
         if(!CanPlay) { StopLoop(); return; }
         if(listener==null || !listener.isActiveAndEnabled)
         {

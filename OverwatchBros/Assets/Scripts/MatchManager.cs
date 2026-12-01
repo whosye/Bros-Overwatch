@@ -102,6 +102,7 @@ public partial class MatchManager : NetworkBehaviour
             gameMode.Value = selectedMode;
             scoreToWinSynced.Value = HostOptions.Kills;
             captureSeconds.Value = HostOptions.CaptureSeconds;
+            pushMinutes.Value = HostOptions.PushMinutes;
             attackMatchLimit.Value = HostOptions.AttackMatchLimit;
         }
     }

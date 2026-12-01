@@ -55,6 +55,7 @@ public class StunMarker : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         if (Time.time >= until || (health != null && health.currentHealth.Value <= 0f))
         {
             until = 0f;

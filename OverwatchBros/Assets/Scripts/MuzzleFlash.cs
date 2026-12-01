@@ -109,6 +109,7 @@ public class MuzzleFlash : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         if (glow != null && glow.enabled && Time.time > lightUntil) glow.enabled = false;
     }
 }

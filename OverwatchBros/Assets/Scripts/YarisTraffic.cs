@@ -101,6 +101,7 @@ public sealed class YarisTraffic : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.MapLife.Auto();
         UpdateRadio();
         EnsureBouncePivot();
         if (bouncePivot == null) return;
@@ -252,6 +253,7 @@ public sealed class YarisTraffic : MonoBehaviour
 
     void FixedUpdate()
     {
+        using var perfScope = PerfMarkers.MapLife.Auto();
         if (points == null || length < 0.1f) return;
         var network = NetworkManager.Singleton;
         bool networked = network != null && network.IsListening;

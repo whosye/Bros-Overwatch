@@ -186,7 +186,7 @@ public partial class BotBrain : MonoBehaviour
 
         PlayerHero pick = null;
         float best = float.MaxValue;
-        foreach (var other in FindObjectsByType<PlayerHero>())
+        foreach (var other in PlayerHero.Spawned)
         {
             if (other == hero || !other.IsSpawned || other.IsJoining || other.IsUntargetable || Combat.SameTeam(gameObject, other.gameObject)) continue;
             float d = Vector3.Distance(transform.position, other.transform.position) * Random.Range(0.7f, 1.3f);
@@ -279,7 +279,7 @@ public partial class BotBrain : MonoBehaviour
         allies.Clear();
         healTarget = null;
         float best = float.MaxValue;
-        foreach (var other in FindObjectsByType<PlayerHero>())
+        foreach (var other in PlayerHero.Spawned)
         {
             if (other == hero || !other.IsSpawned || other.IsJoining || !Combat.SameTeam(gameObject, other.gameObject)) continue;
             var otherHealth = other.GetComponent<Health>();
@@ -692,7 +692,7 @@ public partial class BotBrain : MonoBehaviour
 
     bool EnemyWithin(Vector3 point, float radius)
     {
-        foreach (var other in FindObjectsByType<PlayerHero>())
+        foreach (var other in PlayerHero.Spawned)
         {
             if (other == hero || !other.IsSpawned || other.IsUntargetable || Combat.SameTeam(gameObject, other.gameObject)) continue;
             var h = other.GetComponent<Health>();
@@ -706,6 +706,7 @@ public partial class BotBrain : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.BotAi.Auto();
         if (fpc == null || !fpc.IsSpawned || !fpc.IsServer) return;
         if (appliedDifficulty != Difficulty) ApplyDifficulty();
 
@@ -973,7 +974,7 @@ public partial class BotBrain : MonoBehaviour
         float bestScore = float.MaxValue;
         Vector3 eye = fpc.playerCamera != null ? fpc.playerCamera.transform.position : transform.position + Vector3.up * 1.6f;
 
-        foreach (var other in FindObjectsByType<PlayerHero>())
+        foreach (var other in PlayerHero.Spawned)
         {
             if (other == hero || !other.IsSpawned || other.IsJoining || other.IsUntargetable) continue;
             var otherHealth = other.GetComponent<Health>();
@@ -1327,7 +1328,7 @@ public partial class BotBrain : MonoBehaviour
     {
         if (target == null || ult == null) return false;
         int near = 0, total = 0;
-        foreach (var other in FindObjectsByType<PlayerHero>())
+        foreach (var other in PlayerHero.Spawned)
         {
             if (other == hero || !other.IsSpawned || Combat.SameTeam(gameObject, other.gameObject)) continue;
             var h = other.GetComponent<Health>();
@@ -1477,7 +1478,7 @@ public partial class BotBrain : MonoBehaviour
 
     bool CheckEnemyOnPoint(MatchManager match)
     {
-        foreach (var other in FindObjectsByType<PlayerHero>())
+        foreach (var other in PlayerHero.Spawned)
         {
             if (other == hero || !other.IsSpawned || other.IsJoining || Combat.SameTeam(gameObject, other.gameObject)) continue;
             var otherHealth = other.GetComponent<Health>();
@@ -1593,7 +1594,7 @@ public partial class BotBrain : MonoBehaviour
     Vector3 HuntSpot()
     {
         var enemies = new List<PlayerHero>();
-        foreach (var other in FindObjectsByType<PlayerHero>())
+        foreach (var other in PlayerHero.Spawned)
         {
             if (other == hero || !other.IsSpawned || other.IsJoining || other.IsUntargetable || Combat.SameTeam(gameObject, other.gameObject)) continue;
             var otherHealth = other.GetComponent<Health>();
@@ -1824,7 +1825,7 @@ public partial class BotBrain : MonoBehaviour
         if (trailFrame == Time.frameCount || Time.time < nextTrailSample) return;
         trailFrame = Time.frameCount;
         nextTrailSample = Time.time + 0.2f;
-        foreach (var player in FindObjectsByType<PlayerHero>())
+        foreach (var player in PlayerHero.Spawned)
         {
             if (!player.IsSpawned) continue;
             if (!trails.TryGetValue(player, out var trail)) trails[player] = trail = new List<Vector3>();
@@ -1889,7 +1890,9 @@ public static class BotNavigation
     {
         staticSources = null;
         dynamicRoots = null;
-        nextBuildAttempt = 0f;
+        // stavet az chvili po prepnuti mapy: objekty nove zapnute mapy se jeste upravuji (dvere spawnu, brany zon,
+        // Destroy se provede az na konci snimku) - kolize mapy se do site sbiraji jen jednou
+        nextBuildAttempt = Time.realtimeSinceStartup + 0.3f;
         rebuild = null;
         rebuildAgain = false;
         haveBuilt = false;

@@ -38,6 +38,7 @@ public class ScoutArrowAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (IsOwner)
             OwnerUpdate();
 
@@ -217,6 +218,7 @@ public class ScoutArrowVisual : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         age += Time.deltaTime;
 
         if (age < flight)

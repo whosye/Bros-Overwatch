@@ -55,6 +55,7 @@ public class BioticGrenadeAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || ability == null) return;
         if (!HeroInput.Pressed(this, HeroInput.Key.E) || !HeroInput.Locked(this)) return;
         if (fpc.InputBlocked || Time.time < nextUseTime) return;
@@ -216,6 +217,7 @@ public class GreenCanFlight : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         age += Time.deltaTime;
         float t = Mathf.Clamp01(age / seconds);
         float arc = Mathf.Sin(t * Mathf.PI) * Mathf.Min(1.5f, Vector3.Distance(from, to) * 0.12f);

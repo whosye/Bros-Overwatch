@@ -110,6 +110,7 @@ public class BoulderAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (IsOwner)
             OwnerUpdate();
         else if (boulder != null)

@@ -143,6 +143,7 @@ public sealed class BulletHoleDecals : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         foreach (var mark in marks)
         {
             if (!mark.gameObject.activeSelf) continue;

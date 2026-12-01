@@ -48,6 +48,7 @@ public class VisorOverlay : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Ui.Auto();
         bool on = LocalVisorActive();
         blend = Mathf.MoveTowards(blend, on ? 1f : 0f, Time.unscaledDeltaTime * (on ? 4f : 2.5f));
         if (blend <= 0.001f)

@@ -21,6 +21,8 @@ public class ReplayPlayer : MonoBehaviour
     // Bod, o ktery se v zaznamu prave hralo (-1 = jiny rezim); null = neprehrava se.
     // (jen POTG / zaznam po zapase; killcam je par sekund stary a host by si jim prepinal kolize uprostred hry)
     public static int? RecordedPoint => Active && !IsKillcam && Frame != null ? Frame.matchPoint : (int?)null;
+    // Tlacenice v zaznamu (POTG, ne killcam - tam bezi ziva hra): snimek s polohou Honzy a Yarisu, jinak null.
+    public static ReplayFrame RecordedPush => Active && !IsKillcam && Frame != null && Frame.pushRobot >= 0f ? Frame : null;
 
     // Stav ze zaznamu pro mapu a HUD: balicky k sebrani a buffy hrace, z jehoz pohledu se prehrava.
     public static bool PickupAvailable(int index)
@@ -200,6 +202,12 @@ public class ReplayPlayer : MonoBehaviour
 
     void Begin(ReplayClip replay, int killcam = -1)
     {
+        using (PerfMarkers.ReplayBegin.Auto())
+            BeginClip(replay, killcam);
+    }
+
+    void BeginClip(ReplayClip replay, int killcam)
+    {
         MatchOverlayUI.ClearKills();
         End();
         killcamVictim = killcam;
@@ -294,7 +302,10 @@ public class ReplayPlayer : MonoBehaviour
     void DestroyGhosts()
     {
         foreach (var g in ghosts.Values)
+        {
+            if (g.held != null) g.held.ReleaseFirstPersonArms();
             if (g.go != null) Destroy(g.go);
+        }
         ghosts.Clear();
     }
 
@@ -310,7 +321,11 @@ public class ReplayPlayer : MonoBehaviour
         if (g.shadowAura != null) g.shadowAura.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         g.rampage = false;
         if (g.rampageAura != null) g.rampageAura.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        if (g.held != null) g.held.GhostUntargetable = false;
+        if (g.held != null)
+        {
+            g.held.GhostUntargetable = false;
+            g.held.ReleaseFirstPersonArms();   // (pred znicenim kamery prehravani)
+        }
         if (g.holyLight != null) g.holyLight.enabled = false;
         if (g.holyCircle != null) g.holyCircle.SetActive(false);
         if (g.rushAura != null) g.rushAura.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -370,7 +385,9 @@ public class ReplayPlayer : MonoBehaviour
                     break;
                 }
 
-            g.go.SetActive(true);
+            if (!g.go.activeSelf)
+                using (PerfMarkers.GhostActivate.Auto())
+                    g.go.SetActive(true);
             g.go.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
 
             bool pov = p.id == clip.povId;
@@ -518,14 +535,23 @@ public class ReplayPlayer : MonoBehaviour
             // (i zmena hrdiny behem klipu)
             g.hero = heroIndex;
             g.visual.SetFeetOffset(feetOffset);
-            g.visual.SetModel(definition.characterPrefab, definition.tintCharacter ? definition.color : Color.white, definition.animations);
-            g.held.SetGhost(definition, firstPerson, view != null ? view.transform : null);
+            using (PerfMarkers.GhostModel.Auto())
+            {
+                g.visual.SetModel(definition.characterPrefab, definition.tintCharacter ? definition.color : Color.white, definition.animations);
+                // Postava se mezi prehravanimi vypina (HideGhost) - pri znovuzapnuti by Unity animator znovu napojoval
+                // na kosti (Animator.Rebind, ~10 ms na postavu). Se zachovanym stavem se jen pokracuje.
+                foreach (var anim in g.go.GetComponentsInChildren<Animator>(true))
+                    anim.keepAnimatorStateOnDisable = true;
+            }
+            using (PerfMarkers.GhostWeapons.Auto())
+                g.held.SetGhost(definition, firstPerson, view != null ? view.transform : null);
         }
         else if (g.session != session && (firstPerson || g.firstPerson))
         {
             // znovu pouzita postava: zbrane u nove kamery prehravani (nebo zpet do rukou postavy)
             g.visual.SetFeetOffset(feetOffset);
-            g.held.SetGhost(definition, firstPerson, view != null ? view.transform : null);
+            using (PerfMarkers.GhostWeapons.Auto())
+                g.held.SetGhost(definition, firstPerson, view != null ? view.transform : null);
         }
         g.session = session;
         g.firstPerson = firstPerson;
@@ -690,6 +716,12 @@ public class ReplayPlayer : MonoBehaviour
 
     GameObject[] Build(ReplayObjectTemplate template)
     {
+        using (PerfMarkers.ReplayObjects.Auto())
+            return BuildNodes(template);
+    }
+
+    GameObject[] BuildNodes(ReplayObjectTemplate template)
+    {
         var nodes = new GameObject[template.nodes.Length];
         for (int i = 0; i < nodes.Length; i++)
         {
@@ -845,13 +877,103 @@ public class ReplayPlayer : MonoBehaviour
         RefreshSounds();
     }
 
+    // (jmena se ctou jen u zvuku, ktere jeste nejsou v indexu - driv se pri kazdem chybejicim zvuku cetla vsechna)
     void RefreshSounds()
     {
-        foreach (var clipValue in GeneratedSounds())
-            sounds[clipValue.name] = clipValue;
-        foreach (var audio in Resources.FindObjectsOfTypeAll<AudioClip>())
-            if (audio != null && !sounds.ContainsKey(audio.name))
-                sounds[audio.name] = audio;
+        using (PerfMarkers.ReplayLookups.Auto())
+        {
+            foreach (var clipValue in GeneratedSounds())
+                if (clipValue != null) sounds[clipValue.name] = clipValue;
+            foreach (var audio in Resources.FindObjectsOfTypeAll<AudioClip>()) IndexSound(audio);
+        }
+    }
+
+    void IndexSound(AudioClip audio)
+    {
+        if (audio == null || !indexedAssets.Add(audio.GetEntityId())) return;
+        if (!sounds.ContainsKey(audio.name)) sounds[audio.name] = audio;
+    }
+
+    // Materialy a meshe podle jmena: jeden pruchod vsemi nactenymi objekty za prehravani, a jen kdyz je potreba
+    // (driv se prochazely vsechny materialy znovu u kazdeho noveho materialu zaznamu - prvni killcam se zasekl).
+    // Index se jen doplnuje o objekty, ktere v nem jeste nejsou (cteni jmena je drahe - driv ~0,4 s pri prvnim
+    // killcamu v zapase). Zaniknute materialy v nem zustanou jako null (hledani je preskakuje). Vetsinu predpocita
+    // Prewarm po kouscich chvili po zacatku zapasu, prehravani pak doplni jen nove.
+    readonly Dictionary<string, List<Material>> materialsByName = new Dictionary<string, List<Material>>();
+    readonly Dictionary<string, Mesh> meshesByName = new Dictionary<string, Mesh>();
+    readonly HashSet<EntityId> indexedAssets = new HashSet<EntityId>();
+    int indexSession = -1;
+    bool warming;
+
+    void EnsureAssetIndex()
+    {
+        if (indexSession == session) return;
+        indexSession = session;
+        using (PerfMarkers.ReplayLookups.Auto())
+        {
+            foreach (var m in Resources.FindObjectsOfTypeAll<Material>()) IndexMaterial(m);
+            foreach (var m in Resources.FindObjectsOfTypeAll<Mesh>()) IndexMesh(m);
+        }
+    }
+
+    void IndexMaterial(Material m)
+    {
+        if (m == null || !indexedAssets.Add(m.GetEntityId())) return;
+        string key = m.name;
+        if (!materialsByName.TryGetValue(key, out var list))
+            materialsByName[key] = list = new List<Material>();
+        list.Add(m);
+    }
+
+    void IndexMesh(Mesh m)
+    {
+        if (m == null || !indexedAssets.Add(m.GetEntityId())) return;
+        if (!meshesByName.ContainsKey(m.name)) meshesByName[m.name] = m;
+    }
+
+    // Predpocitat index materialu a meshi (vola ReplayCapture chvili po zacatku zapasu): po kouscich, nejvys ~1 ms
+    // za snimek. Kdyz mezitim zacne prehravani, doplni si zbytek samo (EnsureAssetIndex).
+    public static void Prewarm()
+    {
+        if (instance == null)
+            instance = new GameObject("ReplayPlayer").AddComponent<ReplayPlayer>();
+        if (instance.warming || instance.clip != null) return;
+        instance.StartCoroutine(instance.WarmIndex());
+    }
+
+    System.Collections.IEnumerator WarmIndex()
+    {
+        warming = true;
+        const double BudgetMs = 1.0;
+        var watch = new System.Diagnostics.Stopwatch();
+        var materialList = Resources.FindObjectsOfTypeAll<Material>();
+        yield return null;
+        watch.Restart();
+        for (int i = 0; i < materialList.Length; i++)
+        {
+            if (clip != null) { warming = false; yield break; }
+            IndexMaterial(materialList[i]);
+            if (watch.Elapsed.TotalMilliseconds > BudgetMs) { yield return null; watch.Restart(); }
+        }
+        var meshList = Resources.FindObjectsOfTypeAll<Mesh>();
+        yield return null;
+        watch.Restart();
+        for (int i = 0; i < meshList.Length; i++)
+        {
+            if (clip != null) { warming = false; yield break; }
+            IndexMesh(meshList[i]);
+            if (watch.Elapsed.TotalMilliseconds > BudgetMs) { yield return null; watch.Restart(); }
+        }
+        var soundList = Resources.FindObjectsOfTypeAll<AudioClip>();
+        yield return null;
+        watch.Restart();
+        for (int i = 0; i < soundList.Length; i++)
+        {
+            if (clip != null) { warming = false; yield break; }
+            IndexSound(soundList[i]);
+            if (watch.Elapsed.TotalMilliseconds > BudgetMs) { yield return null; watch.Restart(); }
+        }
+        warming = false;
     }
 
     AudioClip FindSound(string name)
@@ -889,8 +1011,10 @@ public class ReplayPlayer : MonoBehaviour
             break;
         }
         if (mesh == null)
-            foreach (var m in Resources.FindObjectsOfTypeAll<Mesh>())
-                if (m.name == name) { mesh = m; break; }
+        {
+            EnsureAssetIndex();
+            if (meshesByName.TryGetValue(name, out var found) && found != null) mesh = found;
+        }
 
         meshes[name] = mesh;
         return mesh;
@@ -912,9 +1036,15 @@ public class ReplayPlayer : MonoBehaviour
         // Podle jmena jen kdyz sedi i barva (obarvene materialy z Fx.Paint se jmenuji stejne jako jejich zaklad).
         // Vzdy vlastni kopie: nalezeny material muze patrit zivemu efektu (puls Mirkova skenu), ktery ho pri zaniku
         // znici - zaznam by pak kreslil zniceny material = fialove.
+        List<Material> named = null;
         if (!string.IsNullOrEmpty(name) && !name.Contains("(Instance)"))
-            foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
-                if (m != null && m.name == name && SameColor(m, color))
+        {
+            EnsureAssetIndex();
+            materialsByName.TryGetValue(name, out named);
+        }
+        if (named != null)
+            foreach (var m in named)
+                if (m != null && SameColor(m, color))
                 {
                     material = new Material(m) { name = m.name };
                     if (color.a < 0.99f)

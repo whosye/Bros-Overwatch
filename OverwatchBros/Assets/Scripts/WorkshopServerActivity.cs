@@ -26,6 +26,7 @@ public sealed class WorkshopServerActivity : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         if (Time.unscaledTime < nextTick) return;
         nextTick = Time.unscaledTime + 0.08f;
         for (int i = 0; i < indicators.Length; i++)

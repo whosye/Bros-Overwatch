@@ -37,7 +37,9 @@ public class GalleryMusic : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         if (source == null) return;
+        if (source.priority != 32) source.priority = 32;   // (hudba: pri hodne zvucich se neztisi misto efektu)
         // aktivni posluchac (ostatni hraci maji AudioListener vypnuty - ten by hlasil cizi polohu)
         if ((listener == null || !listener.isActiveAndEnabled) && Time.unscaledTime >= nextFind)
         {

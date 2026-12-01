@@ -45,16 +45,19 @@ public sealed class CaptureTransitionView : MonoBehaviour
             case CapturePresentationState.Defended: return $"BOD {point} "+(own || localTeam<0?"UBRÁNĚN":"NEDOBYT");
             case CapturePresentationState.GoalReached: return own?"CÍL SPLNĚN":"SOUPEŘ SPLNIL CÍL";
             case CapturePresentationState.SwitchSides: return state.point<0?"NOVÉ KOLO":"VÝMĚNA STRAN";
+            case CapturePresentationState.PushRoundOver: return "KONEC 1. KOLA";
+            case CapturePresentationState.PushSwitch: return "VÝMĚNA STRAN";
             default: return "DALŠÍ BOD";
         }
     }
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         if (canvas==null) return;
         var match=MatchManager.Instance;
         var state=match!=null?match.capturePresentation.Value:default;
-        bool visible=match!=null && match.IsSpawned && match.IsAttackMode && !match.IsLobby
+        bool visible=match!=null && match.IsSpawned && (match.IsAttackMode || match.IsPushMode) && !match.IsLobby
             && state.Active(match.CaptureClock);
         canvas.enabled=visible;
         if (!visible) return;
@@ -64,14 +67,19 @@ public sealed class CaptureTransitionView : MonoBehaviour
         var local=NetworkManager.Singleton?.LocalClient?.PlayerObject;
         var team=local!=null?local.GetComponent<PlayerTeam>():null;
         int localTeam=team!=null?team.teamId.Value:-1;
-        bool neutral=state.kind==CapturePresentationState.SwitchSides || state.kind==CapturePresentationState.NextPoint || localTeam<0;
+        bool neutral=state.kind==CapturePresentationState.SwitchSides || state.kind==CapturePresentationState.NextPoint
+            || state.kind==CapturePresentationState.PushRoundOver || state.kind==CapturePresentationState.PushSwitch || localTeam<0;
         Color tint=neutral?Color.white:localTeam==state.team?new Color(.35f,1f,.65f):new Color(1f,.35f,.30f);
         tint.a=alpha;
         title.text=ResultTitle(state,localTeam);
         title.color=tint;
         line.color=tint;
         subtitle.color=new Color(.85f,.88f,.94f,alpha);
-        if (state.kind==CapturePresentationState.SwitchSides)
+        if (state.kind==CapturePresentationState.PushRoundOver)
+            subtitle.text=$"{MatchManager.TeamName(0)} {match.pushFirst0.Value:0} m  :  {match.pushFirst1.Value:0} m {MatchManager.TeamName(1)}  ·  následuje výměna stran";
+        else if (state.kind==CapturePresentationState.PushSwitch)
+            subtitle.text="2. kolo  ·  tlačíte od druhé základny  ·  rozhoduje součet z obou kol";
+        else if (state.kind==CapturePresentationState.SwitchSides)
             subtitle.text=localTeam<0?"Začíná nové kolo":localTeam==state.team?"Teď útočíte":"Teď bráníte";
         else if (state.kind==CapturePresentationState.Defended) subtitle.text="Čas útoku vypršel";
         else if (state.next>=0) subtitle.text=$"Přesun k bodu {MatchManager.PointNames[Mathf.Clamp(state.next,0,MatchManager.PointNames.Length-1)]}";

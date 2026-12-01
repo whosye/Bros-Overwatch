@@ -64,6 +64,7 @@ public class NanoBoostAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || ability == null) return;
         if (!HeroInput.Pressed(this, HeroInput.Key.Q) || !HeroInput.Locked(this)) return;
         if (fpc.InputBlocked || !CanUse) return;
@@ -223,6 +224,7 @@ public class MonsterBoostMusic : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         bool dead = hero == null || (health != null && health.currentHealth.Value <= 0f);
         if (dead || PotgUI.IsShowing)
         {
@@ -313,6 +315,7 @@ public class MonsterCan : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         age += Time.deltaTime;
         float t = Mathf.Clamp01(age / flight);
         Vector3 to = target != null ? target.position + Vector3.up * 1.2f : from;
@@ -422,6 +425,7 @@ public class SlivoviceAura : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         // neprozradit neviditelneho (nasazeny prsten, Max ve stinu / v obeti); v prehravani hraje vzdy
         bool show = ReplayPlayer.Active || hero == null || !(hero.HiddenFromLocal || hero.IsUntargetable || OwnView());
         if (show != shown)
@@ -493,6 +497,7 @@ public class NanoAura : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (glow != null)
             glow.intensity = 2.6f + Mathf.Sin(Time.time * 9f) * 0.8f;
     }

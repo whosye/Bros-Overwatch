@@ -60,6 +60,7 @@ public class SayWhatWave : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         age += Time.deltaTime;
         float t = Mathf.Clamp01(age / Lifetime);
         Vector3 flat = Vector3.ProjectOnPlane(direction, Vector3.up);
@@ -130,6 +131,7 @@ public class FearMarker : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (Time.time >= until)
         {
             gameObject.SetActive(false);
@@ -187,6 +189,7 @@ public class SindelAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || !HeroInput.Locked(this) || health.currentHealth.Value <= 0f) return;
 
         // Shift jde i pri omezeni (omraceni, uspani, past, umlceni) - ocista
@@ -509,6 +512,7 @@ public class HolyBlast : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         age += Time.deltaTime;
         float t = age / Seconds;
         if (t >= 1f) { Destroy(gameObject); return; }
@@ -562,6 +566,7 @@ public class HolyGrenadeFlight : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         age += Time.deltaTime;
         if (age < flight)
         {

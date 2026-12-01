@@ -24,6 +24,7 @@ public class SecretPassage : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         if (Time.time < readyAt) return;
         var network = NetworkManager.Singleton;
         var player = network != null && network.LocalClient != null ? network.LocalClient.PlayerObject : null;

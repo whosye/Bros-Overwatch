@@ -76,6 +76,7 @@ public class HookAbility : NetworkBehaviour, ICooldownCut
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || ability == null) return;
         if (active && Time.time >= activeUntil) active = false;
         if (!HeroInput.Pressed(this, HeroInput.Key.E) || !HeroInput.Locked(this)) return;
@@ -488,6 +489,7 @@ public class HookVisual : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (owner == null)
         {
             Destroy(gameObject);

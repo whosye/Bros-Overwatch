@@ -94,6 +94,27 @@ public class ReplayCapture : MonoBehaviour
             && !hero.IsJoining && hero.Hero != null && !ReplayPlayer.Active;
     }
 
+    // Chvili po zacatku nahravani v zapase si prehravac predpocita index materialu (prvni killcam bez ~0,4 s zaseku).
+    // Jednou za zapas (v lobby se zapomene - novy zapas doplni, co mezitim pribylo).
+    const float WarmReplayAfter = 4f;
+    float recordingSince = -1f;
+    bool replayIndexWarmed;
+
+    void WarmReplayIndex()
+    {
+        var match = MatchManager.Instance;
+        if (match != null && match.IsLobby) replayIndexWarmed = false;
+        if (!IsRecording)
+        {
+            recordingSince = -1f;
+            return;
+        }
+        if (recordingSince < 0f) recordingSince = Time.unscaledTime;
+        if (replayIndexWarmed || Time.unscaledTime - recordingSince < WarmReplayAfter) return;
+        replayIndexWarmed = true;
+        ReplayPlayer.Prewarm();
+    }
+
     public void Clear()
     {
         frames.Clear();
@@ -112,7 +133,9 @@ public class ReplayCapture : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.CaptureRecord.Auto();
         IsRecording = ShouldRecord();
+        WarmReplayIndex();
         if (!IsRecording || Time.unscaledTime < nextFrame) return;
         nextFrame = Time.unscaledTime + FrameInterval;
 
@@ -140,7 +163,7 @@ public class ReplayCapture : MonoBehaviour
         {
             nextPlayerRefresh = Time.unscaledTime + 1f;
             players.Clear();
-            players.AddRange(FindObjectsByType<PlayerHero>());
+            players.AddRange(PlayerHero.Spawned);
         }
 
         var list = new List<ReplayPlayerSnap>();
@@ -240,6 +263,16 @@ public class ReplayCapture : MonoBehaviour
         frame.buffInvulnerable = Mathf.Max(hero.SlivoviceRemaining, PickupBuffs.InvulnerableUntil - Time.time);
         frame.buffTramal = Mathf.Max(0f, PickupBuffs.TramalUntil - Time.time);
         frame.buffRampage = Mathf.Max(0f, MatchManager.LocalRampageUntil - Time.time);
+        if (match != null && match.IsSpawned && match.IsPushMode && !match.IsLobby && PushRobot.DisplayRobot >= 0f)
+        {
+            frame.pushRobot = PushRobot.DisplayRobot;
+            frame.pushCar0 = PushRobot.DisplayCars[0];
+            frame.pushCar1 = PushRobot.DisplayCars[1];
+            frame.pushRate = match.pushRobotRate.Value;
+            frame.pushOwner = (sbyte)match.PushOwner;
+            frame.pushState = (sbyte)match.pushState.Value;
+            frame.pushSwapped = match.pushSwapped.Value;
+        }
 
         hero.GetAbilitySlots(slotBuffer);
         var slots = new ReplaySlot[slotBuffer.Count];
@@ -474,6 +507,12 @@ public class ReplayCapture : MonoBehaviour
 
     public ReplayClip Extract(float seconds)
     {
+        using (PerfMarkers.CaptureExtract.Auto())
+            return ExtractClip(seconds);
+    }
+
+    ReplayClip ExtractClip(float seconds)
+    {
         if (frames.Count < 10) return null;
 
         float end = frames[frames.Count - 1].time;
@@ -518,6 +557,7 @@ public class ReplayCapture : MonoBehaviour
             ammo = f.ammo, maxAmmo = f.maxAmmo, reloading = f.reloading, locked = f.locked, lockPoint = f.lockPoint,
             ringCarried = f.ringCarried, ringWorn = f.ringWorn, gollumChasing = f.gollumChasing,
             pickupMask = f.pickupMask, matchPoint = f.matchPoint, buffFastCooldown = f.buffFastCooldown, buffInvulnerable = f.buffInvulnerable, buffTramal = f.buffTramal, buffRampage = f.buffRampage,
+            pushRobot = f.pushRobot, pushCar0 = f.pushCar0, pushCar1 = f.pushCar1, pushRate = f.pushRate, pushOwner = f.pushOwner, pushState = f.pushState, pushSwapped = f.pushSwapped,
             objects = f.objects,
         };
     }

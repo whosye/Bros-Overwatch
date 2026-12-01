@@ -67,6 +67,7 @@ public class VillageAmbient : MonoBehaviour
     float Crossfade => Mathf.Clamp(crossfadeSeconds, 0.1f, clip.length * 0.1f);
     void Update()
     {
+        using var perfScope = PerfMarkers.MapLife.Auto();
         var network = NetworkManager.Singleton;
         var match = MatchManager.Instance;
         bool playing = clip != null && clip.length > 1f && network != null && network.IsClient &&

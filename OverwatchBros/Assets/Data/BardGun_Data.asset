@@ -13,7 +13,8 @@ MonoBehaviour:
   m_Name: BardGun_Data
   m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
   weaponName: Zvukomet
-  description: "Ka\u017ed\u00fd v\u00fdst\u0159el je d\u00e1vka 4 zvukov\u00fdch projektil\u016f. Nejsiln\u011bj\u0161\u00ed na bl\u00edzko."
+  description: "Ka\u017Ed\xFD v\xFDst\u0159el je d\xE1vka 4 zvukov\xFDch projektil\u016F.
+    Nejsiln\u011Bj\u0161\xED na bl\xEDzko."
   damage: 14
   fireRate: 1.15
   maxAmmo: 20
@@ -21,6 +22,11 @@ MonoBehaviour:
   burstInterval: 0.07
   reloadTime: 1.5
   reloadAnimation: 0
+  revolverReload: 0
+  monsterCanReload: 0
+  magazineSlapReload: 0
+  heavyRecoil: 0
+  magazineSwapReload: 0
   range: 100
   chargeTime: 0
   minChargeDamage: 20
@@ -34,9 +40,14 @@ MonoBehaviour:
   allyHeal: 0
   scopeFov: 0
   scopedChargeTime: 0
+  boltCycleTime: 0
   scopedMinDamage: 30
   scopedMaxDamage: 120
   headshotMultiplier: 2
+  hitscanRadius: 0
+  scopedFalloffStart: 0
+  scopedFalloffEnd: 0
+  scopedFalloffMin: 0.4
   scopedAmmoCost: 2
   scopedMoveSpeed: 0.5
   proximityRadius: 0
@@ -51,9 +62,23 @@ MonoBehaviour:
   projectileTrail: 1
   projectilePrefab: {fileID: 0}
   meleeRadius: 0.6
+  meleeArc: 55
+  comboFinisherDamage: 0
+  comboFinisherArc: 60
+  comboFinisherKnockback: 0
+  powerShotEvery: 0
+  powerShotDamageScale: 1.25
+  powerShotColor: {r: 1, g: 0.12, b: 0.06, a: 1}
   heldModel: 2
   dualWield: 0
   twoHanded: 1
+  firstPersonTwoHanded: 0
+  heldScale: 1
+  firstPersonOffset: {x: 0.2, y: -0.15, z: -0.08}
   heldPrefab: {fileID: 2892186661807696490, guid: 34cf1a96751cd2a458494bc6ac9b4548, type: 3}
+  comboRotation: 0
   fireSound: {fileID: 8300000, guid: d796670e72cf71c43a6be46d560c0324, type: 3}
   scopedFireSound: {fileID: 0}
+  bulletImpactSound: {fileID: 0}
+  bulletImpactVolume: 0.5
+  bulletHoles: 1

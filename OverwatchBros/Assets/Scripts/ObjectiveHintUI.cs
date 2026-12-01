@@ -38,8 +38,10 @@ public class ObjectiveHintUI
         wasPlaying = show;
 
         string text = show ? Objective(local, match) : "";
-        // v tlacenici je pod horni listou pruh trasy a stav Honzy (PushUI) - ukol az pod nimi
-        float y = match != null && match.IsPushMode ? -170f : -128f;
+        // v tlacenici je pod horni listou pruh trasy, stav Honzy a metry (PushUI) - ukol az pod nimi
+        // (ve 2. kole je pod nimi jeste cil kola - ukol o radek niz). Lista PushUI je ukotvena hornim okrajem v -40:
+        // metry konci v -192, cil 2. kola v -215 (ukol je ukotveny hornim okrajem).
+        float y = match != null && match.IsPushMode ? (PushUI.ShowsGoal(match) ? -220f : -198f) : -128f;
         if (objective.rectTransform.anchoredPosition.y != y) objective.rectTransform.anchoredPosition = new Vector2(0f, y);
         if (objective.gameObject.activeSelf != (text.Length > 0)) objective.gameObject.SetActive(text.Length > 0);
         if (text.Length > 0) objective.text = text;

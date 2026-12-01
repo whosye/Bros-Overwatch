@@ -186,6 +186,7 @@ public class WeaponShooting : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.PlayerShooting.Auto();
         if (!IsOwner) return;
         if (weapon == null) return;
 

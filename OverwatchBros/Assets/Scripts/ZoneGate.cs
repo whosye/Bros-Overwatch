@@ -55,6 +55,7 @@ public class ZoneGate : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapLife.Auto();
         if (Time.time < nextCheck) return;
         nextCheck = Time.time + 0.2f;
         if (defendersPass) UpdateDefenderPass();

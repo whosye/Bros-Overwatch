@@ -388,11 +388,11 @@ public class LobbyUI
         heroModeButton.interactable = isHost && !joining;
 
         int score = match != null ? match.scoreToWinSynced.Value : 10;
-        scoreLabel.text=pushMode?"Délka\nzápasu":captureMode?"Čas na bod":"Zabití\nna výhru";
-        scoreText.text=pushMode?$"{MatchManager.PushMatchSeconds / 60f:0} min":captureMode?$"{match.captureSeconds.Value} s":score.ToString();
-        scoreText.rectTransform.sizeDelta=new Vector2(pushMode?246:146,40);
-        scoreMinus.gameObject.SetActive(isHost && !joining && !pushMode);
-        scorePlus.gameObject.SetActive(isHost && !joining && !pushMode);
+        scoreLabel.text=pushMode?"Délka\nkola":captureMode?"Čas na bod":"Zabití\nna výhru";
+        scoreText.text=pushMode?$"{match.pushMinutes.Value} min":captureMode?$"{match.captureSeconds.Value} s":score.ToString();
+        scoreText.rectTransform.sizeDelta=new Vector2(146,40);
+        scoreMinus.gameObject.SetActive(isHost && !joining);
+        scorePlus.gameObject.SetActive(isHost && !joining);
         attackLimitLabel.gameObject.SetActive(captureMode);
         attackLimitField.SetActive(captureMode);
         if (captureMode) attackLimitText.text=MatchManager.AttackLimitLabel(match.attackMatchLimit.Value);
@@ -621,9 +621,11 @@ public class LobbyUI
     void ChangeScore(int delta)
     {
         var match = MatchManager.Instance;
-        if (match == null || match.IsPushMode) return;
+        if (match == null) return;
 
-        if (match.IsAttackMode)
+        if (match.IsPushMode)
+            match.SetPushMinutes(match.pushMinutes.Value + delta);
+        else if (match.IsAttackMode)
             match.SetCaptureSeconds(match.captureSeconds.Value + delta * 5);
         else
             match.SetScoreToWin(match.scoreToWinSynced.Value + delta);

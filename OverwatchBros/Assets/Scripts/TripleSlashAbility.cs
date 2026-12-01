@@ -86,6 +86,7 @@ public class TripleSlashAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner) return;
         if (slam != null && !slamming && !busy && Time.time >= nextSlam && HeroInput.Pressed(this, HeroInput.Key.Shift) && HeroInput.Locked(this)
             && !fpc.InputBlocked && !fpc.CannotAct && !fpc.Rooted && health.currentHealth.Value > 0f)
@@ -419,6 +420,7 @@ public class TripleSlashAbility : NetworkBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         bool show = IsOwner && fpc != null && fpc.Bot == null && weapon != null && weapon.comboRotation
             && !slamming && health != null && health.currentHealth.Value > 0f && fpc.playerCamera != null;
         bool fighting = show && (busy || comboQueued || Time.time - lastAttack < RotationReset

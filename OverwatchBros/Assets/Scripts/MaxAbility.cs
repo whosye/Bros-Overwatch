@@ -80,6 +80,7 @@ public class MaxAbility : NetworkBehaviour, ICooldownCut
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner) return;
         if (inShadow)
         {
@@ -666,6 +667,7 @@ public class FadeLine : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         age += Time.deltaTime;
         float k = 1f - age / seconds;
         if (k <= 0f) { Destroy(gameObject); return; }

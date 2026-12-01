@@ -70,6 +70,7 @@ public class AimLabel : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.PlayerLabels.Auto();
         if (lastFrame == Time.frameCount) return;   // jeden prepocet za snimek pro vsechny popisky
         lastFrame = Time.frameCount;
         string shown = Find();

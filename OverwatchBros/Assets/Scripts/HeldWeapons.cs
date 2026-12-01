@@ -584,6 +584,7 @@ public partial class HeldWeapons : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.PlayerWeapons.Auto();
         UpdateCarry();
         UpdateDartPistol();
         UpdateAmpGesture();
@@ -728,6 +729,16 @@ public partial class HeldWeapons : MonoBehaviour
         ghostWeapon = weapon;
         ghostFirstPerson = firstPerson && camera != null;
         ghostCamera = camera;
+        built = false;
+    }
+
+    // Konec prehravani: ruce z prvni osoby zpet do zasobniku driv, nez se znici kamera prehravani (zbrane ducha
+    // z pohledu vraha jsou pod ni) - jinak by kazdy killcam jedny ruce znicil a dalsi by se musely stavet znovu.
+    public void ReleaseFirstPersonArms()
+    {
+        if (fpArms == null) return;
+        FirstPersonArms.Release(fpArms);
+        fpArms = null;
         built = false;
     }
 
@@ -1458,6 +1469,7 @@ public partial class HeldWeapons : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.PlayerWeapons.Auto();
         if (!ghost && (shooting == null || !shooting.IsSpawned)) return;
 
         if (visual == null)

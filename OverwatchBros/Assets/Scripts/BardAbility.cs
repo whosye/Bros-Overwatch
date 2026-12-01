@@ -146,7 +146,7 @@ public class BardAbility : NetworkBehaviour
         if (bard == null || !bard.isActiveAndEnabled || bard.crossfade == null || bard.health == null || bard.health.currentHealth.Value <= 0f)
             return audience;
         audience = 0;
-        foreach (var other in FindObjectsByType<PlayerHero>())
+        foreach (var other in PlayerHero.Spawned)
         {
             if (other.gameObject == player || !other.IsSpawned || !Combat.SameTeam(player, other.gameObject)) continue;
             var h = other.GetComponent<Health>();
@@ -183,6 +183,7 @@ public class BardAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         UpdateVisual();
 
         if (IsServer)
@@ -453,6 +454,7 @@ public class BardAbility : NetworkBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         // zesileni se prave zaplo: gesto od zacatku
         bool isAmped = amped.Value;
         if (isAmped && !wasAmped) gestureStart = Time.time;
@@ -474,7 +476,8 @@ public class BardAbility : NetworkBehaviour
         if (muscleIndex == null)
         {
             muscleIndex = new System.Collections.Generic.Dictionary<string, int>();
-            for (int i = 0; i < HumanTrait.MuscleCount; i++) muscleIndex[HumanTrait.MuscleName[i]] = i;
+            var names = HumanMuscles.Names;
+            for (int i = 0; i < names.Length; i++) muscleIndex[names[i]] = i;
         }
 
         gestureHandler.GetHumanPose(ref gesturePose);
@@ -488,9 +491,10 @@ public class BardAbility : NetworkBehaviour
         SetMuscle("Left Hand Down-Up", 0f);
         SetMuscle("Left Hand In-Out", 0f);
         // pest s natazenym ukazovackem
-        for (int i = 0; i < HumanTrait.MuscleCount && i < gesturePose.muscles.Length; i++)
+        var muscleNames = HumanMuscles.Names;
+        for (int i = 0; i < muscleNames.Length && i < gesturePose.muscles.Length; i++)
         {
-            string name = HumanTrait.MuscleName[i];
+            string name = muscleNames[i];
             if (!name.StartsWith("LeftHand.") || !name.Contains("Stretched")) continue;
             float target = name.Contains("Index") ? 0.7f : name.Contains("Thumb") ? -0.4f : -0.9f;
             gesturePose.muscles[i] = Mathf.Lerp(gesturePose.muscles[i], target, gestureWeight);
@@ -932,6 +936,7 @@ public class BardAuraMusic : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         var match = MatchManager.Instance;
         bool active = bard != null && bard.enabled && bard.IsSpawned
             && health != null && health.currentHealth.Value > 0f

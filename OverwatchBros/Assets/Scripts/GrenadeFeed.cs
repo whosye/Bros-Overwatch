@@ -54,6 +54,7 @@ public class GrenadeFeed : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         t += Time.deltaTime;
         float done = moveDelay + moveSeconds;
         if (t >= done)

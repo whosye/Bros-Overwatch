@@ -41,9 +41,9 @@ MonoBehaviour:
   strafeRight: {fileID: -203655887218126122, guid: eb1ed4363b9db734aa666e8af4390252, type: 3}
   crouchWalk: {fileID: -203655887218126122, guid: a851ea075904ee144926e394e1bfacec, type: 3}
   crouchHeadPitch: 31.2
-  jumpStart: {fileID: 0}
-  landIdle: {fileID: 0}
-  landRun: {fileID: 0}
+  jumpStart: {fileID: -203655887218126122, guid: f0fac3e4759c2704dbb2b4601ad69b29, type: 3}
+  landIdle: {fileID: -203655887218126122, guid: 4380898155ca5d34d90948d1d60ea1c2, type: 3}
+  landRun: {fileID: -203655887218126122, guid: 8e7c21475ba793b4b9ca94f770e1e924, type: 3}
   climb: {fileID: -203655887218126122, guid: 7684d1f5891abbf479f092a2ec72953f, type: 3}
   bowHold: {fileID: -203655887218126122, guid: 2772044518c9d29489c2440b8417e02c, type: 3}
   bowTilt: 66.8

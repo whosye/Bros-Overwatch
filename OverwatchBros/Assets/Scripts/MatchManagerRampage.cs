@@ -2,26 +2,35 @@ using Unity.Netcode;
 using UnityEngine;
 
 // RAMPAGE (lebka v galerii Grand Theft Domasov v tunelu, jako rampage v GTA): kdo ji sebere, ma 30 s +50 % poskozeni
-// a ukol zabit 5 nepratel. Kazde zabiti prodlouzi cas o 5 s. Pet zabiti = "RAMPAGE COMPLETE!" a plne zdravi
-// (zbytek posileni mu zustane); kdyz cas dojde nebo zemre, "RAMPAGE FAILED". Hlida server, hlasky posila vsem.
+// a ukol zabit 5 nepratel. Kazde zabiti prodlouzi cas o 5 s. Pet zabiti = "RAMPAGE COMPLETE!": plne zdravi, nabita
+// ultimatka a "zlata rampage" - +50 % jeste na zbyly cas + RampageGoldenExtra s, se zlatou aurou a odpoctem v HUD
+// (konci i smrti). Kdyz cas dojde nebo zemre, "RAMPAGE FAILED". Hlida server, hlasky posila vsem.
 public partial class MatchManager
 {
     public const float RampageSeconds = 30f, RampageExtend = 5f, RampageDamage = 1.5f;
     public const int RampageKillsNeeded = 5;
+    public const float RampageGoldenExtra = 10f;
 
-    const byte RampageStart = 0, RampageKill = 1, RampageComplete = 2, RampageFailed = 3;
+    const byte RampageStart = 0, RampageKill = 1, RampageComplete = 2, RampageFailed = 3, RampageGoldenEnd = 4;
 
     PlayerHero rampageHero;
     float rampageUntil;
     int rampageKills;
 
+    // zlata rampage po splneni (server)
+    PlayerHero goldenHero;
+    ulong goldenId;
+    float goldenUntil;
+
     public static readonly Color RampageColor = new Color(1f, 0.22f, 0.15f);
+    public static readonly Color RampageGoldColor = new Color(1f, 0.82f, 0.2f);
 
     // Mistni hrac (HUD - BuffUI): do kdy mu rampage bezi.
     public static float LocalRampageUntil;
     // Kdo ma prave rampage (u kazdeho hrace - aura a zaznam pro POTG / killcam); MaxValue = nikdo.
     public static ulong RampageHolderId = ulong.MaxValue;
     static ParticleSystem rampageAura;
+    static ulong rampageAuraOwner = ulong.MaxValue;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetRampageStatics()
@@ -29,10 +38,30 @@ public partial class MatchManager
         LocalRampageUntil = 0f;
         RampageHolderId = ulong.MaxValue;
         rampageAura = null;
+        rampageAuraOwner = ulong.MaxValue;
+        rampageVoice = null;
+        rampageVoiceLoaded = false;
     }
 
-    // Cervena aura kolem hrace s rampage (vidi ji vsichni; vlastnik v 1. osobe ne).
-    static void SetRampageAura(NetworkObject player, bool on)
+    // Hlas "RAMPAGE!" pri spusteni (Resources/Audio/rampage_announcer): nositel naplno, ostatni slabeji. Pres
+    // Fx.PlayGlobal - zaznam ho ma, takze zazni i v POTG / killcamu. Bez souboru zustane puvodni zvuk uderu.
+    static AudioClip rampageVoice;
+    static bool rampageVoiceLoaded;
+
+    static bool PlayRampageVoice(bool local)
+    {
+        if (!rampageVoiceLoaded)
+        {
+            rampageVoiceLoaded = true;
+            rampageVoice = Resources.Load<AudioClip>("Audio/rampage_announcer");
+        }
+        if (rampageVoice == null) return false;
+        Fx.PlayGlobal(rampageVoice, (local ? 1f : 0.5f) * GameSettings.VoiceVolume);
+        return true;
+    }
+
+    // Aura kolem hrace s rampage - cervena, po splneni zlata (vidi ji vsichni; vlastnik v 1. osobe ne).
+    static void SetRampageAura(NetworkObject player, bool on, Color color = default)
     {
         if (rampageAura != null)
         {
@@ -40,8 +69,9 @@ public partial class MatchManager
             Object.Destroy(rampageAura.gameObject, 2f);
             rampageAura = null;
         }
+        rampageAuraOwner = on && player != null ? player.NetworkObjectId : ulong.MaxValue;
         if (!on || player == null || player.IsOwner) return;
-        rampageAura = Fx.CreateAura(player.transform, RampageColor);
+        rampageAura = Fx.CreateAura(player.transform, color == default ? RampageColor : color);
         rampageAura.Play();
     }
 
@@ -58,6 +88,7 @@ public partial class MatchManager
     bool ServerStartRampage(PlayerHero hero)
     {
         if (hero == null || rampageHero != null) return false;
+        if (goldenHero == hero) { goldenHero = null; goldenId = 0; }   // (nova rampage prebije zlatou)
         rampageHero = hero;
         rampageKills = 0;
         rampageUntil = Time.time + RampageSeconds;
@@ -69,9 +100,25 @@ public partial class MatchManager
     // Z ServerPickupTick: konec casu, smrt, konec kola.
     void ServerRampageTick()
     {
+        if (goldenHero != null || goldenId != 0)
+        {
+            var goldenHealth = goldenHero != null ? goldenHero.GetComponent<Health>() : null;
+            bool ended = goldenHero == null || !goldenHero.IsSpawned || goldenHealth == null || goldenHealth.currentHealth.Value <= 0f
+                || IsLobby || IsOver || Time.time >= goldenUntil;
+            if (ended)
+            {
+                if (goldenHero != null && goldenHero.IsSpawned && goldenHealth != null && goldenHealth.currentHealth.Value <= 0f)
+                    goldenHero.ServerClearDamageBuff();   // (smrt: posileni konci se zlatou rampage)
+                ulong id = goldenId;
+                goldenHero = null;
+                goldenId = 0;
+                if (IsSpawned) RampageClientRpc(id, RampageGoldenEnd, 0f, 0);
+            }
+        }
         if (rampageHero == null) return;
         var health = rampageHero.GetComponent<Health>();
         bool gone = !rampageHero.IsSpawned || health == null || health.currentHealth.Value <= 0f;
+        if (gone && rampageHero.IsSpawned && health != null) rampageHero.ServerClearDamageBuff();   // (smrt: posileni konci)
         if (gone || IsLobby || IsOver || Time.time >= rampageUntil)
             ServerEndRampage(false);
     }
@@ -85,7 +132,14 @@ public partial class MatchManager
         {
             var health = rampageHero.GetComponent<Health>();
             if (health != null && !health.HealBlocked) Combat.HealedLine(health, health.Heal(health.maxHealth));
-            ServerEndRampage(true);
+            rampageHero.ServerFillUltCharge();
+            // zlata rampage: +50 % na zbyly cas a jeste RampageGoldenExtra s
+            float golden = Mathf.Max(0f, rampageUntil - Time.time) + RampageGoldenExtra;
+            rampageHero.ServerDamageBuff(RampageDamage, golden);
+            goldenHero = rampageHero;
+            goldenId = rampageHero.NetworkObjectId;
+            goldenUntil = Time.time + golden;
+            ServerEndRampage(true, golden);
             return;
         }
         rampageUntil += RampageExtend;
@@ -93,13 +147,13 @@ public partial class MatchManager
         RampageClientRpc(rampageHero.NetworkObjectId, RampageKill, rampageUntil - Time.time, rampageKills);
     }
 
-    void ServerEndRampage(bool complete)
+    void ServerEndRampage(bool complete, float golden = 0f)
     {
         if (rampageHero == null) return;
         ulong id = rampageHero.NetworkObjectId;
         int kills = rampageKills;
         rampageHero = null;
-        if (IsSpawned) RampageClientRpc(id, complete ? RampageComplete : RampageFailed, 0f, kills);
+        if (IsSpawned) RampageClientRpc(id, complete ? RampageComplete : RampageFailed, golden, kills);
     }
 
     // Novy zapas / kolo (ServerResetPickups).
@@ -107,6 +161,8 @@ public partial class MatchManager
     {
         rampageHero = null;
         rampageKills = 0;
+        goldenHero = null;
+        goldenId = 0;
     }
 
     [ClientRpc]
@@ -125,7 +181,7 @@ public partial class MatchManager
         }
 
         var red = RampageColor;
-        var gold = new Color(1f, 0.82f, 0.2f);
+        var gold = RampageGoldColor;
         network.SpawnManager.SpawnedObjects.TryGetValue(playerId, out var holder);
         switch (phase)
         {
@@ -135,7 +191,7 @@ public partial class MatchManager
                 if (local) LocalRampageUntil = Time.time + remaining;
                 else CaptureUI.Announce($"{name} spustil RAMPAGE!", red, 3f);
                 RampageAnnounce(playerId, local, "RAMPAGE!", $"Zabij {RampageKillsNeeded} nepřátel  ·  +50 % poškození  ·  každé zabití +{RampageExtend:0} s", red, 3.5f, true);
-                if (local) Fx.PlayGlobal(ProceduralSfx.PotgSlowHit, 0.8f);
+                if (!PlayRampageVoice(local) && local) Fx.PlayGlobal(ProceduralSfx.PotgSlowHit, 0.8f);
                 break;
             case RampageKill:
                 if (local)
@@ -146,15 +202,22 @@ public partial class MatchManager
                 RampageAnnounce(playerId, local, $"RAMPAGE  {kills}/{RampageKillsNeeded}   +{RampageExtend:0} s", "", red, 2f, false);
                 break;
             case RampageComplete:
-                RampageHolderId = ulong.MaxValue;
-                SetRampageAura(null, false);
+                // zlata rampage: aura zezlatne, odpocet v HUD bezi dal (konec - RampageGoldenEnd)
+                RampageHolderId = playerId;
+                SetRampageAura(holder, true, gold);
                 if (local)
                 {
-                    LocalRampageUntil = 0f;
+                    LocalRampageUntil = Time.time + remaining;
                     Fx.PlayGlobal(ProceduralSfx.CaptureWon, 0.9f);
                 }
                 else CaptureUI.Announce($"{name}: RAMPAGE COMPLETE!", gold, 3f);
-                RampageAnnounce(playerId, local, "RAMPAGE COMPLETE!", "Plné zdraví", gold, 4f, true);
+                RampageAnnounce(playerId, local, "RAMPAGE COMPLETE!",
+                    $"Plné zdraví  ·  nabitá ultimátka  ·  +50 % poškození ještě {remaining:0} s", gold, 4f, true);
+                break;
+            case RampageGoldenEnd:
+                if (RampageHolderId == playerId) RampageHolderId = ulong.MaxValue;
+                if (rampageAuraOwner == playerId) SetRampageAura(null, false);
+                if (local) LocalRampageUntil = 0f;
                 break;
             case RampageFailed:
                 RampageHolderId = ulong.MaxValue;

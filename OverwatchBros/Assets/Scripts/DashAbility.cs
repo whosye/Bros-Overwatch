@@ -46,6 +46,7 @@ public class DashAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || ability == null) return;
 
         // Stisk se chvili pamatuje, aby zmacknuti tesne pred koncem cooldownu nepropadlo.

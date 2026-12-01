@@ -8,7 +8,8 @@ public partial class MatchManager
     public NetworkVariable<CapturePresentationState> capturePresentation = new NetworkVariable<CapturePresentationState>();
     public NetworkVariable<double> capturePauseUntil = new NetworkVariable<double>();
     public double CaptureClock => NetworkManager != null && IsSpawned ? NetworkManager.ServerTime.Time : 0;
-    public bool CaptureCombatPaused => IsAttackMode && !IsLobby && !IsOver &&
+    // (i tlacenice: mezihra po 1. kole a zatmaveni pri vymene stran)
+    public bool CaptureCombatPaused => (IsAttackMode || IsPushMode) && !IsLobby && !IsOver &&
         (roundPhase.Value==RoundIntermission || roundPhase.Value==RoundDone
         || capturePresentation.Value.Active(CaptureClock) || CaptureClock<capturePauseUntil.Value);
     float CapturePauseRemaining => (float)System.Math.Max(0,System.Math.Max(capturePauseUntil.Value,

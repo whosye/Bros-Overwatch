@@ -80,6 +80,7 @@ public sealed class CollectedWorldAudio : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.MapLife.Auto();
         UpdateStreamPosition();
         foreach (var (source, playback) in loops)
             playback.Update(source, source != null && source.isActiveAndEnabled && !source.mute);

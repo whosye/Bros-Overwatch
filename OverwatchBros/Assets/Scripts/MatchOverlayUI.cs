@@ -162,7 +162,7 @@ public class MatchOverlayUI
         {
             nextPlayerRefresh = Time.unscaledTime + 0.5f;
             players.Clear();
-            players.AddRange(Object.FindObjectsByType<PlayerHero>());
+            players.AddRange(PlayerHero.Spawned);
         }
 
         int localTeam = TeamOf(local);
@@ -467,7 +467,7 @@ public class MatchOverlayUI
 
         string gameName = match.gameName.Value.Length > 0 ? match.gameName.Value.ToString() : "Zápas";
         boardTitle.text = match.IsPushMode
-            ? $"{gameName}  ·  tlačenice  ·  dotlačeno: {MatchManager.TeamName(0)} {match.pushBest0.Value:0} m, {MatchManager.TeamName(1)} {match.pushBest1.Value:0} m"
+            ? $"{gameName}  ·  tlačenice  ·  {match.round.Value}. kolo  ·  dotlačeno celkem: {MatchManager.TeamName(0)} {match.PushTotal(0):0} m, {MatchManager.TeamName(1)} {match.PushTotal(1):0} m"
             : match.IsAttackMode
             ? $"{gameName}  ·  útok a obrana  ·  {match.round.Value}. kolo, útočí {MatchManager.TeamName(match.attackTeam.Value)}"
             : $"{gameName}  ·  do {match.scoreToWinSynced.Value} zabití";

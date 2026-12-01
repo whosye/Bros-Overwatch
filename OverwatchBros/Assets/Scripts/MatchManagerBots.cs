@@ -72,12 +72,18 @@ public partial class MatchManager
     }
 
     // (pokazde novy seznam - smycky pres hrace se muzou vnorit, napr. zabiti behem smycky)
+    // Ze seznamu spawnutych postav (PlayerHero.Spawned) - driv FindObjectsByType<PlayerHero>, ktery pri kazdem
+    // volani prohledal celou scenu (~1 ms na snimek v tlacenici i dobyvani).
     public static System.Collections.Generic.List<PlayerSlot> PlayerSlots()
     {
-        var slots = new System.Collections.Generic.List<PlayerSlot>();
-        foreach (var hero in FindObjectsByType<PlayerHero>())
-            if (hero != null && hero.IsSpawned)
+        var heroes = PlayerHero.Spawned;
+        var slots = new System.Collections.Generic.List<PlayerSlot>(heroes.Count);
+        for (int i = 0; i < heroes.Count; i++)
+        {
+            var hero = heroes[i];
+            if (hero != null && hero.IsSpawned && hero.gameObject.activeInHierarchy)
                 slots.Add(new PlayerSlot(hero.NetworkObject));
+        }
         return slots;
     }
 }

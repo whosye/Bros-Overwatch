@@ -9,9 +9,12 @@ using UnityEngine;
 //  - Honza tlaci Yaris tymu, ktery je u nej sam (PushRadius). Oba tymy = sporny, stoji. Nikdo = stoji (Yarisy necouvaji).
 //  - Kdyz Honzu prevezme druhy tym, Honza dobehne po trase k jeho Yarisu (PushWalkSpeed) a teprve pak tlaci.
 //    Yarisy zustavaji, kde je kdo nechal - postup tymu = jak daleko je jeho Yaris od startu.
-//  - Checkpointy (PushRoute.checkpoints, metry od startu Yarisu): poprve dotlaceno = bonusovy cas a spawn dopredu.
-//  - Yaris dotlaceny az na konec trasy = okamzita vyhra. Jinak po case vyhrava, kdo dotlacil svuj Yaris dal.
-//    Prodlouzeni: cas vyprsel a prohravajici tym stoji u Honzy - hraje se dal, dokud neodejde.
+//  - Checkpointy (PushRoute.checkpoints, metry od startu Yarisu): poprve dotlaceno = bonusovy cas kola.
+//  - Spawn: kazdy tym ma po cele kolo jen svou zakladnu (Spawn_T{strana}_0), checkpointy ho neposouvaji.
+//  - Dve kola. Kolo konci po case (prodlouzeni: cas vyprsel a prohravajici tym stoji u Honzy - hraje se dal,
+//    dokud neodejde) nebo kdyz nektery Yaris dojede az na konec trasy. Po 1. kole zatmaveni, mezihra a vymena
+//    stran (tym 0 je ve 2. kole na zakladne u s = Length a tlaci k s = 0). Vyhrava, kdo za obe kola dotlacil
+//    celkem dal (pushFirst = 1. kolo + pushBest = rozehrane kolo).
 // Server je autorita: poloha obou Yarisu a Honzy na trase (s), komu Honza patri, stav, postup a checkpointy jsou
 // NetworkVariable. Polohu Honzy posila server 5x za s i s rychlosti - klienti mezi tim dopocitavaji (PushRobot).
 public partial class MatchManager
@@ -24,7 +27,8 @@ public partial class MatchManager
     public const int PushLocked = 0, PushIdle = 1, PushPushing = 2, PushContested = 3, PushWalking = 4;
 
     public const float PushSetupSeconds = 15f;
-    public const float PushMatchSeconds = 480f;
+    public const float PushMatchSeconds = 480f;   // vychozi delka (host ji muze zmenit: pushMinutes)
+    public const int PushMinMinutes = 2, PushMaxMinutes = 20;
     public const float PushCheckpointBonus = 60f;
     public const float PushRadius = 8f;            // kdo je bliz k Honzovi (nebo k Yarisu, ktery prave tlaci), je "u nej"
     const float PushHeight = 3f;
@@ -33,6 +37,8 @@ public partial class MatchManager
     const float PushHealInterval = 0.5f;
     float nextPushHeal;
     const float PushOvertimeGrace = 1.5f;
+    public const float PushIntermissionSeconds = 8f;   // mezihra po 1. kole (po zatmaveni), pak vymena stran
+    const float PushBlackAt = 0.5f;                    // prechod je od teto chvile uplne cerny (CaptureTransitionView.Opacity)
     static readonly float[] PushSpeeds = { 0f, 0.9f, 1.05f, 1.2f };   // podle poctu tlacicich (strop 3+)
     // (rozestup Honzy od stredu Yarisu: PushRoute.robotOffset - podle velikosti auta, u vsech stejne ze sceny)
 
@@ -47,6 +53,19 @@ public partial class MatchManager
     public NetworkVariable<float> pushBest1 = new NetworkVariable<float>(0f);
     public NetworkVariable<int> pushCheckpoints0 = new NetworkVariable<int>(0);
     public NetworkVariable<int> pushCheckpoints1 = new NetworkVariable<int>(0);
+    // delka kola (min) - nastavuje host v menu nebo v lobby
+    public NetworkVariable<int> pushMinutes = new NetworkVariable<int>(Mathf.RoundToInt(PushMatchSeconds / 60f));
+    // 2. kolo: tymy si vymenily zakladny. Dotlacene metry z 1. kola se pricitaji k rozehranemu kolu.
+    public NetworkVariable<bool> pushSwapped = new NetworkVariable<bool>(false);
+    public NetworkVariable<float> pushFirst0 = new NetworkVariable<float>(0f);
+    public NetworkVariable<float> pushFirst1 = new NetworkVariable<float>(0f);
+
+    public static int ClampPushMinutes(int minutes) => Mathf.Clamp(minutes, PushMinMinutes, PushMaxMinutes);
+
+    public void SetPushMinutes(int minutes)
+    {
+        if (IsServer) pushMinutes.Value = ClampPushMinutes(minutes);
+    }
 
     // Kde Honza prave stoji (server - boti).
     public static Vector3 PushRobotPosition { get; private set; }
@@ -56,15 +75,52 @@ public partial class MatchManager
 
     public int PushersOf(int team) => team == 0 ? pushers.Value & 15 : (pushers.Value >> 4) & 15;
     public float PushBest(int team) => team == 0 ? pushBest0.Value : pushBest1.Value;
+    public float PushFirst(int team) => team == 0 ? pushFirst0.Value : pushFirst1.Value;
+    // Celkem za zapas (1. kolo + rozehrane kolo) - rozhoduje o vitezi.
+    public float PushTotal(int team) => PushFirst(team) + PushBest(team);
     public int PushCheckpointsOf(int team) => team == 0 ? pushCheckpoints0.Value : pushCheckpoints1.Value;
     public int PushOwner => pushOwner.Value;
 
-    // Kam tym tlaci svuj Yaris (+1 k zakladne tymu 1, -1 k zakladne tymu 0).
-    public static int PushDirection(int team) => team == 0 ? 1 : -1;
+    // Jsou strany prohozene (2. kolo)? Pri prehravani POTG podle zaznamu, jinak podle zapasu.
+    public static bool PushSwapped
+    {
+        get
+        {
+            var recorded = ReplayPlayer.RecordedPush;
+            if (recorded != null) return recorded.pushSwapped;
+            var match = Instance;
+            return match != null && match.IsSpawned && match.IsPushMode && match.pushSwapped.Value;
+        }
+    }
+
+    // Strana trasy tymu: 0 = zakladna u s = 0 (tlaci k s = Length), 1 = zakladna u s = Length. Ve 2. kole prohozene.
+    public static int PushSide(int team, bool swapped) => swapped ? 1 - team : team;
+    public static int PushSide(int team) => PushSide(team, PushSwapped);
+
+    // Kam tym tlaci svuj Yaris (+1 k s = Length, -1 k s = 0).
+    public static int PushDirection(int team, bool swapped) => PushSide(team, swapped) == 0 ? 1 : -1;
+    public static int PushDirection(int team) => PushDirection(team, PushSwapped);
 
     // Start Yarisu tymu a kde stoji Honza, kdyz ho tlaci.
-    public static float PushCarStart(PushRoute route, int team) => route.Center + PushDirection(team) * route.robotOffset;
-    public static float PushBehind(PushRoute route, int team, float car) => car - PushDirection(team) * route.robotOffset;
+    public static float PushCarStart(PushRoute route, int team, bool swapped) => route.Center + PushDirection(team, swapped) * route.robotOffset;
+    public static float PushCarStart(PushRoute route, int team) => PushCarStart(route, team, PushSwapped);
+    public static float PushBehind(PushRoute route, int team, float car, bool swapped) => car - PushDirection(team, swapped) * route.robotOffset;
+
+    // Kolik metru muze tym v kole nejvys dotlacit (od startu Yarisu az do cile kola).
+    public static float PushMaxReach(PushRoute route, int team, bool swapped)
+    {
+        float start = PushCarStart(route, team, swapped);
+        return PushDirection(team, swapped) > 0 ? route.Length - start : start;
+    }
+
+    // Jak daleko je Yaris tymu od startu k cili kola (0..1).
+    public float PushProgress(PushRoute route, int team)
+    {
+        int dir = PushDirection(team);
+        float start = PushCarStart(route, team), end = dir > 0 ? route.Length : 0f;
+        float total = Mathf.Abs(end - start);
+        return total > 0.01f ? Mathf.Clamp01((PushCarOf(route, team) - start) * dir / total) : 0f;
+    }
 
     // Polohy ze sitovych promennych (-1 = start).
     public float PushCarOf(PushRoute route, int team)
@@ -79,16 +135,27 @@ public partial class MatchManager
     readonly float[] serverCar = { -1f, -1f };
     float serverRobot = -1f;
     float pushTimer, pushLock, pushOvertimeEmpty, nextRobotSync;
+    float pushPhaseTimer;                          // mezihra po 1. kole
+    double pushSwapAt = -1, pushTeleportAt = -1;   // vymena stran (za tmy) a presun hracu
 
     // ---------------- prubeh (server) ----------------
 
-    // Vola ResetRound (vzdy): Honza a Yarisy zpet na start, vse vynulovat.
-    void ServerResetPush()
+    // Vola ResetRound (vzdy) a zacatek 2. kola (keepSides): Honza a Yarisy zpet na start, postup kola vynulovat.
+    // Bez keepSides i novy zapas: strany puvodni, metry z 1. kola pryc.
+    void ServerResetPush(bool keepSides = false)
     {
         if (!IsServer) return;
+        if (!keepSides)
+        {
+            pushSwapped.Value = false;
+            pushFirst0.Value = 0f;
+            pushFirst1.Value = 0f;
+            pushSwapAt = pushTeleportAt = -1;
+        }
+        bool swapped = pushSwapped.Value;
         var route = PushRoute.Active;
-        serverCar[0] = route != null ? PushCarStart(route, 0) : -1f;
-        serverCar[1] = route != null ? PushCarStart(route, 1) : -1f;
+        serverCar[0] = route != null ? PushCarStart(route, 0, swapped) : -1f;
+        serverCar[1] = route != null ? PushCarStart(route, 1, swapped) : -1f;
         serverRobot = route != null ? route.Center : -1f;
         pushCar0.Value = serverCar[0];
         pushCar1.Value = serverCar[1];
@@ -109,19 +176,26 @@ public partial class MatchManager
     void ServerBeginPushMatch()
     {
         ServerResetPush();
-        var route = PushRoute.Active;
-        pushTimer = PushMatchSeconds;
-        pushLock = PushSetupSeconds;
         round.Value = 1;
         roundKind.Value = KindFirst;
-        roundPhase.Value = RoundSetup;
-        secondsLeft.Value = Mathf.CeilToInt(pushLock);
         team0Score.Value = 0;
         team1Score.Value = 0;
+        ServerStartPushRound(PushSetupSeconds);
+    }
+
+    // Kolo zacina odpoctem (Honza spi, tymy stoji na zakladnach). Spawn = zakladna strany, na ktere tym prave je.
+    void ServerStartPushRound(float lockSeconds)
+    {
+        var route = PushRoute.Active;
+        pushTimer = ClampPushMinutes(pushMinutes.Value) * 60f;
+        pushLock = lockSeconds;
+        pushOvertimeEmpty = 0f;
+        roundPhase.Value = RoundSetup;
+        secondsLeft.Value = Mathf.CeilToInt(pushLock);
 
         customSpawns = route != null;
         for (int team = 0; team < 2; team++)
-            customSpawn[team] = PushSpawn(route, team, 0);
+            customSpawn[team] = PushSpawn(route, PushSide(team, pushSwapped.Value));
 
         // Oba tymy chvili stoji ve spawnu (Honza se probouzi) - po presunu na spawn, proto s malym zpozdenim.
         StopCoroutine(nameof(HoldPushTeamsSoon));
@@ -139,10 +213,11 @@ public partial class MatchManager
         }
     }
 
-    Vector3 PushSpawn(PushRoute route, int team, int level)
+    // Zakladna strany trasy (Spawn_T{strana}_0).
+    Vector3 PushSpawn(PushRoute route, int side)
     {
-        if (route != null && route.TryGetSpawn(team, level, out var position)) return position;
-        var marker = GameObject.Find($"SpawnPoint_Team{team}");
+        if (route != null && route.TryGetSpawn(side, 0, out var position)) return position;
+        var marker = GameObject.Find($"SpawnPoint_Team{side}");
         return marker != null ? marker.transform.position : Vector3.zero;
     }
 
@@ -152,12 +227,21 @@ public partial class MatchManager
         var route = PushRoute.Active;
         if (route == null) return;
         float length = route.Length;
+        bool swapped = pushSwapped.Value;
         if (serverRobot < 0f) serverRobot = route.Center;
-        for (int t = 0; t < 2; t++) if (serverCar[t] < 0f) serverCar[t] = PushCarStart(route, t);
+        for (int t = 0; t < 2; t++) if (serverCar[t] < 0f) serverCar[t] = PushCarStart(route, t, swapped);
         float dt = Time.deltaTime;
 
         Vector3 robot = route.Point(serverRobot);
         PushRobotPosition = robot;
+
+        // po 1. kole: mezihra a vymena stran
+        if (roundPhase.Value == RoundIntermission)
+        {
+            ServerPushIntermission(dt);
+            return;
+        }
+        if (roundPhase.Value == RoundDone) return;
 
         // priprava: Honza spi
         if (pushLock > 0f)
@@ -168,13 +252,12 @@ public partial class MatchManager
             roundPhase.Value = RoundAttack;
             pushState.Value = PushIdle;
             secondsLeft.Value = Mathf.CeilToInt(pushTimer);
-            PushStartedClientRpc();
+            PushStartedClientRpc(round.Value);
         }
-        if (roundPhase.Value == RoundDone) return;
 
         // kdo je u Honzy (a u Yarisu, ktery prave tlaci)
         int owner = pushOwner.Value;
-        bool attached = owner >= 0 && Mathf.Abs(serverRobot - PushBehind(route, owner, serverCar[owner])) < 0.05f;
+        bool attached = owner >= 0 && Mathf.Abs(serverRobot - PushBehind(route, owner, serverCar[owner], swapped)) < 0.05f;
         Vector3 car = attached ? route.Point(serverCar[owner]) : robot;
         CountAtRobot(robot, car, out int n0, out int n1);
         int packed = Mathf.Min(n0, 15) + Mathf.Min(n1, 15) * 16;
@@ -191,8 +274,8 @@ public partial class MatchManager
                 owner = team;
                 pushOwner.Value = team;
             }
-            int dir = PushDirection(team);
-            float behind = PushBehind(route, team, serverCar[team]);
+            int dir = PushDirection(team, swapped);
+            float behind = PushBehind(route, team, serverCar[team], swapped);
             if (Mathf.Abs(serverRobot - behind) > 0.05f)
             {
                 // Honza bezi po trase k Yarisu tymu, ktery ho prevzal
@@ -207,7 +290,7 @@ public partial class MatchManager
                 float speed = PushSpeeds[Mathf.Min(team == 0 ? n0 : n1, PushSpeeds.Length - 1)];
                 rate = dir * speed;
                 serverCar[team] = Mathf.Clamp(serverCar[team] + rate * dt, 0f, length);
-                serverRobot = PushBehind(route, team, serverCar[team]);
+                serverRobot = PushBehind(route, team, serverCar[team], swapped);
                 SyncCar(team);
             }
         }
@@ -235,28 +318,43 @@ public partial class MatchManager
             pushRobot.Value = serverRobot;
         }
 
-        // postup (jak daleko od startu je Yaris tymu) a skore = dotlacene metry
-        float reach0 = serverCar[0] - PushCarStart(route, 0), reach1 = PushCarStart(route, 1) - serverCar[1];
+        // postup kola (jak daleko od startu je Yaris tymu) a skore = dotlacene metry za cely zapas
+        float reach0 = (serverCar[0] - PushCarStart(route, 0, swapped)) * PushDirection(0, swapped);
+        float reach1 = (serverCar[1] - PushCarStart(route, 1, swapped)) * PushDirection(1, swapped);
         if (reach0 > pushBest0.Value + 0.05f)
         {
             pushBest0.Value = reach0;
-            team0Score.Value = Mathf.FloorToInt(reach0);
+            team0Score.Value = Mathf.FloorToInt(PushTotal(0));
         }
         if (reach1 > pushBest1.Value + 0.05f)
         {
             pushBest1.Value = reach1;
-            team1Score.Value = Mathf.FloorToInt(reach1);
+            team1Score.Value = Mathf.FloorToInt(PushTotal(1));
         }
         ServerPushCheckpoints(route, 0, reach0);
         ServerPushCheckpoints(route, 1, reach1);
 
-        // Yaris dotlaceny az na konec = vyhra
-        if (serverCar[0] >= length - 0.01f || serverCar[1] <= 0.01f)
+        // 2. kolo: kdyz druhy tym nedozene ani dotlacenim az do cile, je rozhodnuto - zapas konci hned (v OW eskorte
+        // konci 2. kolo, jakmile je vysledek jasny; tady tlaci oba tymy zaroven, rozhoduje soucet z obou kol)
+        if (round.Value >= 2)
+            for (int t = 0; t < 2; t++)
+            {
+                int other = 1 - t;
+                if (PushTotal(t) <= PushFirst(other) + PushMaxReach(route, other, swapped) + 0.1f) continue;
+                for (int k = 0; k < 2; k++) ForceSyncCar(k);
+                pushRobot.Value = serverRobot;
+                ServerFinishPushRound($"{TeamName(other)} uz nemuze dohnat", "soupeř už nemůže dohnat");
+                return;
+            }
+
+        // Yaris dotlaceny az na konec trasy = konec kola
+        for (int t = 0; t < 2; t++)
         {
-            int winner = serverCar[0] >= length - 0.01f ? 0 : 1;
-            ForceSyncCar(winner);
+            bool atEnd = PushDirection(t, swapped) > 0 ? serverCar[t] >= length - 0.01f : serverCar[t] <= 0.01f;
+            if (!atEnd) continue;
+            ForceSyncCar(t);
             pushRobot.Value = serverRobot;
-            ServerEndPush(winner, "Yaris dotlačen až do základny", $"{TeamName(0)} {PushBest(0):0} m : {TeamName(1)} {PushBest(1):0} m");
+            ServerFinishPushRound($"{TeamName(t)} dotlačil Yaris až do základny");
             return;
         }
 
@@ -277,10 +375,73 @@ public partial class MatchManager
         pushOvertimeEmpty += dt;
         if (roundPhase.Value == RoundOvertime && pushOvertimeEmpty < PushOvertimeGrace) return;
 
-        if (leader < 0)
-            ServerEndPush(-1, "oba týmy dotlačily stejně daleko", $"{TeamName(0)} {PushBest(0):0} m : {TeamName(1)} {PushBest(1):0} m");
-        else
-            ServerEndPush(leader, "dotlačil Yaris dál", $"{TeamName(0)} {PushBest(0):0} m : {TeamName(1)} {PushBest(1):0} m");
+        ServerFinishPushRound("čas vypršel");
+    }
+
+    // Konec kola: po 1. kole zatmaveni, mezihra a vymena stran; po 2. kole rozhoduje soucet metru z obou kol.
+    void ServerFinishPushRound(string reason, string winTitle = null)
+    {
+        pushRobotRate.Value = 0f;
+        pushState.Value = PushLocked;
+        pushers.Value = 0;
+        if (round.Value <= 1)
+        {
+            pushFirst0.Value = pushBest0.Value;
+            pushFirst1.Value = pushBest1.Value;
+            roundPhase.Value = RoundIntermission;
+            pushPhaseTimer = CaptureTransitionSeconds + PushIntermissionSeconds;
+            SetSeconds(secondsLeft, pushPhaseTimer);
+            capturePresentation.Value = new CapturePresentationState { kind = CapturePresentationState.PushRoundOver,
+                team = -1, point = 1, next = 2, started = CaptureClock, duration = CaptureTransitionSeconds };
+            Debug.Log($"[Tlacenice] Konec 1. kola ({reason}): {TeamName(0)} {pushFirst0.Value:0} m, {TeamName(1)} {pushFirst1.Value:0} m. Nasleduje vymena stran.");
+            return;
+        }
+
+        string score = $"{TeamName(0)} {PushTotal(0):0} m : {TeamName(1)} {PushTotal(1):0} m za obě kola";
+        int leader = PushLeader();
+        Debug.Log($"[Tlacenice] Konec 2. kola ({reason}): {score}.");
+        if (leader < 0) ServerEndPush(-1, "oba týmy dotlačily stejně daleko", score);
+        else ServerEndPush(leader, winTitle ?? "dotlačil Yaris celkem dál", score);
+    }
+
+    // Mezihra: zatmaveni po 1. kole + PushIntermissionSeconds, pak dalsi zatmaveni - za tmy se prohodi strany
+    // (Yarisy a Honza zpet na start) a po CaptureTeleportDelay se hraci presunou na nove zakladny. Odpocet 2. kola
+    // bezi od presunu, prodlouzeny o zbytek zatmaveni (jako po vymene stran v utoku).
+    void ServerPushIntermission(float dt)
+    {
+        if (pushSwapAt < 0)
+        {
+            pushPhaseTimer -= dt;
+            SetSeconds(secondsLeft, pushPhaseTimer);
+            if (pushPhaseTimer > 0f) return;
+            capturePresentation.Value = new CapturePresentationState { kind = CapturePresentationState.PushSwitch,
+                team = -1, point = 2, next = -1, started = CaptureClock, duration = CaptureTransitionSeconds };
+            pushSwapAt = CaptureClock + PushBlackAt;
+            pushTeleportAt = CaptureClock + CaptureTeleportDelay;
+            return;
+        }
+        if (!pushSwapped.Value && CaptureClock >= pushSwapAt)
+        {
+            // (o chvili drive nez presun hracu, at maji klienti novou stranu, az se budou presouvat na zakladnu)
+            pushSwapped.Value = true;
+            round.Value = 2;
+            roundKind.Value = KindSecond;
+            ServerResetPush(keepSides: true);
+        }
+        if (CaptureClock < pushTeleportAt) return;
+
+        pushSwapAt = pushTeleportAt = -1;
+        ServerResetPickups();
+        ServerResetBoiler();
+        ServerResetTractor();
+        foreach (var client in PlayerSlots())
+        {
+            var health = client.PlayerObject != null ? client.PlayerObject.GetComponent<Health>() : null;
+            if (health != null) health.ResetHealth();
+        }
+        ServerStartPushRound(PushSetupSeconds + CaptureTransitionSeconds - CaptureTeleportDelay);
+        Debug.Log($"[Tlacenice] 2. kolo: strany vymeneny, zakladny {customSpawn[0]:0} (tym 0) a {customSpawn[1]:0} (tym 1).");
+        ResetPlayersClientRpc(customSpawns, customSpawn[0], customSpawn[1]);
     }
 
     // Poloha tlaceneho Yarisu do site 5x za s (klienti ho mezi tim dopocitavaji z polohy Honzy).
@@ -295,14 +456,15 @@ public partial class MatchManager
         if (!Mathf.Approximately(variable.Value, serverCar[team])) variable.Value = serverCar[team];
     }
 
-    // Kdo dotlacil dal (-1 = stejne).
+    // Kdo dotlacil za zapas celkem dal (1. kolo + rozehrane kolo; -1 = stejne).
     int PushLeader()
     {
-        float diff = pushBest0.Value - pushBest1.Value;
+        float diff = PushTotal(0) - PushTotal(1);
         if (Mathf.Abs(diff) < 0.1f) return -1;
         return diff > 0f ? 0 : 1;
     }
 
+    // Checkpoint = bonusovy cas kola (spawn zustava na zakladne).
     void ServerPushCheckpoints(PushRoute route, int team, float reach)
     {
         var reached = team == 0 ? pushCheckpoints0 : pushCheckpoints1;
@@ -310,9 +472,7 @@ public partial class MatchManager
         {
             reached.Value++;
             pushTimer += PushCheckpointBonus;
-            customSpawns = true;
-            customSpawn[team] = PushSpawn(route, team, reached.Value);
-            SpawnsClientRpc(customSpawns, customSpawn[0], customSpawn[1]);
+            Debug.Log($"[Tlacenice] {round.Value}. kolo: checkpoint {reached.Value} tymu {team} ({reach:0} m), +{PushCheckpointBonus:0} s.");
             PushCheckpointClientRpc(team, reached.Value, route.Point(serverCar[team]));
         }
     }
@@ -392,11 +552,14 @@ public partial class MatchManager
     }
 
     [ClientRpc]
-    void PushStartedClientRpc()
+    void PushStartedClientRpc(int roundNumber)
     {
         var listener = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
         ProceduralSfx.Play(ProceduralSfx.CaptureUnlock, listener, 1f);
-        CaptureUI.Headline("HONZA SE PROBUDIL", "stůj u obřího Honzy - tlačí Yaris tvého týmu k základně soupeře", UiKit.Accent);
+        if (roundNumber <= 1)
+            CaptureUI.Headline("HONZA SE PROBUDIL", "stůj u obřího Honzy - tlačí Yaris tvého týmu k základně soupeře", UiKit.Accent);
+        else
+            CaptureUI.Headline("2. KOLO  ·  HONZA SE PROBUDIL", "strany jsou vyměněné  ·  vyhrává, kdo za obě kola dotlačí celkem dál", UiKit.Accent);
         if (PushRobot.Instance != null) PushRobot.Instance.Say();
     }
 
@@ -411,7 +574,7 @@ public partial class MatchManager
             PushRobot.Instance.Say();
         }
         CaptureUI.Headline($"CHECKPOINT {index}  ·  {TeamName(team)}",
-            $"+{PushCheckpointBonus:0} s  ·  {TeamName(team)} se oživuje blíž", UiKit.TeamColor(team));
+            $"+{PushCheckpointBonus:0} s do konce kola", UiKit.TeamColor(team));
     }
 
     // ---------------- texty pro HUD ----------------
@@ -427,7 +590,7 @@ public partial class MatchManager
         if (owner == myTeam)
             return state == PushWalking
                 ? "ÚKOL: Honza běží k vašemu Yarisu  ·  doprovoď ho a kryj"
-                : $"ÚKOL: tlač svůj Yaris k základně týmu {1 - myTeam}  ·  stůj u Honzy, víc vás = rychleji";
+                : "ÚKOL: tlač svůj Yaris k základně soupeře  ·  stůj u Honzy, víc vás = rychleji";
         if (owner < 0)
             return "ÚKOL: dojdi k obřímu Honzovi uprostřed - bude tlačit Yaris vašeho týmu";
         return "ÚKOL: převezmi Honzu  ·  stoupni si k němu - až tam soupeř nebude, poběží k vašemu Yarisu";

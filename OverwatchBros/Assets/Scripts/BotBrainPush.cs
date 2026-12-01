@@ -144,11 +144,11 @@ public partial class BotBrain
         return bestScore > float.MinValue ? best : AroundPoint(robot, radius);
     }
 
-    // Nouze: prodlouzeni nebo poslednich 20 s, kdyz jeho tym nevede (nebo je stejne).
+    // Nouze: prodlouzeni nebo poslednich 20 s, kdyz jeho tym nevede (nebo je stejne) - soucet za obe kola.
     static bool PushUrgent(MatchManager match, int myTeam)
     {
         int phase = match.roundPhase.Value;
-        bool losing = match.PushBest(myTeam) <= match.PushBest(1 - myTeam) + 0.1f;
+        bool losing = match.PushTotal(myTeam) <= match.PushTotal(1 - myTeam) + 0.1f;
         if (phase == MatchManager.RoundOvertime) return losing;
         return phase == MatchManager.RoundAttack && match.secondsLeft.Value <= 20 && losing;
     }

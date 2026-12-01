@@ -69,8 +69,8 @@ public partial class MainMenuUI
     }
     void ChangeRule(int delta)
     {
-        if(HostOptions.Mode==MatchManager.ModePush)return;   // delka tlacenice je pevna
-        if(HostOptions.Mode==MatchManager.ModeAttack)HostOptions.CaptureSeconds+=delta*5;
+        if(HostOptions.Mode==MatchManager.ModePush)HostOptions.PushMinutes+=delta;
+        else if(HostOptions.Mode==MatchManager.ModeAttack)HostOptions.CaptureSeconds+=delta*5;
         else HostOptions.Kills+=delta;
         RefreshHost();
     }
@@ -84,8 +84,8 @@ public partial class MainMenuUI
         bool capture=HostOptions.Mode==MatchManager.ModeAttack;
         bool pushing=HostOptions.Mode==MatchManager.ModePush;
         SelectButton(deathmatch,!capture&&!pushing); SelectButton(attack,capture); SelectButton(push,pushing);
-        ruleLabel.text=pushing?"Délka zápasu":capture?"Zabrání bodu":"Zabití na výhru";
-        ruleValue.text=pushing?$"{MatchManager.PushMatchSeconds/60f:0} min":capture?HostOptions.CaptureSeconds+" s":HostOptions.Kills.ToString();
+        ruleLabel.text=pushing?"Délka kola":capture?"Zabrání bodu":"Zabití na výhru";
+        ruleValue.text=pushing?$"{HostOptions.PushMinutes} min":capture?HostOptions.CaptureSeconds+" s":HostOptions.Kills.ToString();
         attackLimitRow.SetActive(capture);
         attackLimitValue.text=MatchManager.AttackLimitLabel(HostOptions.AttackMatchLimit);
         for(int i=0;i<mapButtons.Length;i++)

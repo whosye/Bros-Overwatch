@@ -123,6 +123,7 @@ public class LeapStrikeAbility : NetworkBehaviour, ICooldownCut
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || ability == null) return;
 
         if (phase == Phase.Idle)

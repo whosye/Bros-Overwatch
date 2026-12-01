@@ -36,6 +36,7 @@ public class PelletFeeder : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         var match = MatchManager.Instance;
         bool live = match != null && match.IsSpawned;
         bool loaded = live && match.feederLoaded.Value;

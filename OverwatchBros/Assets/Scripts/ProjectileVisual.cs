@@ -254,6 +254,7 @@ public class ProjectileVisual : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         velocity.y -= gravity * Time.deltaTime;
         Vector3 step = velocity * Time.deltaTime;
 

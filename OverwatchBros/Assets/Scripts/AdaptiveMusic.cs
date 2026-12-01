@@ -98,6 +98,7 @@ public sealed class AdaptiveMusic : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Music.Auto();
         RefreshSoundtrack();
         var match = MatchManager.Instance;
         var network = NetworkManager.Singleton;
@@ -143,6 +144,8 @@ public sealed class AdaptiveMusic : MonoBehaviour
             {
                 if (match.IsAttackMode && round == MatchManager.RoundIntermission)
                     stateCue = "attack.intermission";
+                else if (match.IsPushMode && round == MatchManager.RoundIntermission)
+                    stateCue = Has("push.intermission") ? "push.intermission" : "attack.intermission";
                 else if (round == MatchManager.RoundSetup)
                     stateCue = match.IsAttackMode && match.round.Value > 1 && Has("attack.setup_next")
                         ? "attack.setup_next" : prefix + ".setup";
@@ -286,12 +289,14 @@ public sealed class AdaptiveMusic : MonoBehaviour
         return null;
     }
 
+    // Od jake casti cesty Yarisu do cile kola hraje "vozik blizko cile" (cte i hudebni editor).
+    const float PushNearEndFraction = .85f;
+
     static bool PushNearEnd(MatchManager match)
     {
         var route = PushRoute.Active;
         return route != null && route.Length > 0f &&
-            (match.PushCarOf(route, 0) >= Mathf.Lerp(MatchManager.PushCarStart(route, 0), route.Length, .85f) ||
-             match.PushCarOf(route, 1) <= Mathf.Lerp(MatchManager.PushCarStart(route, 1), 0f, .85f));
+            (match.PushProgress(route, 0) >= PushNearEndFraction || match.PushProgress(route, 1) >= PushNearEndFraction);
     }
 
     void OnDestroy()

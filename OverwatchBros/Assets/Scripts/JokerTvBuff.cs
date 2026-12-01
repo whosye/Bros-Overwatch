@@ -26,6 +26,7 @@ public class JokerTvBuff : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapVideo.Auto();
         if (fpc == null || fpc.playerCamera == null) return;
 
         if (screens == null || Time.time >= nextScreenSearch)
@@ -74,6 +75,7 @@ public class JokerTvBuff : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.MapVideo.Auto();
         if (music == null || !music.isPlaying) return;
         float left = AbilityDefinition.FastCooldownUntil - Time.time;
         if (left < 1.5f)

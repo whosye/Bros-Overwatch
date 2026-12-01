@@ -100,6 +100,7 @@ public class FloorCutscene : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         float t = Time.time - start;
         if (t >= length || figure == null)
         {

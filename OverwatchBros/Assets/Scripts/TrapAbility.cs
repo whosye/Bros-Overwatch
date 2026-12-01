@@ -68,6 +68,7 @@ public class TrapAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (IsOwner)
             OwnerUpdate();
 
@@ -418,6 +419,7 @@ public class TrapJaws : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         t += Time.deltaTime;
         Apply();
         if (t >= CloseSeconds) enabled = false;
@@ -450,6 +452,7 @@ public class TrapFlight : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         elapsed += Time.deltaTime;
         float t = Mathf.Clamp01(elapsed / duration);
         transform.position = Vector3.Lerp(from, to, t) + Vector3.up * (4f * apex * t * (1f - t));

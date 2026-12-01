@@ -69,6 +69,7 @@ public sealed class TunnelWorkshop : MonoBehaviour
         {
             music.playOnAwake = false;
             music.loop = true;
+            music.priority = 32;   // (hudba: pri hodne zvucich se neztisi misto efektu)
             music.spatialBlend = 1f;
             music.dopplerLevel = 0f;
             music.spread = 35f;
@@ -112,6 +113,7 @@ public sealed class TunnelWorkshop : MonoBehaviour
 
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.MapVideo.Auto();
         if ((!listener || !listener.isActiveAndEnabled) && Time.unscaledTime >= listenerSearchTime)
         {
             listenerSearchTime = Time.unscaledTime + 0.5f;

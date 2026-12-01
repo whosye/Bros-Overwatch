@@ -33,6 +33,7 @@ public class PulseBombAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || ability == null) return;
         if (!HeroInput.Pressed(this, HeroInput.Key.Q) || !HeroInput.Locked(this)) return;
         if (fpc.InputBlocked || !CanUse) return;
@@ -138,6 +139,7 @@ public class PulseBombSim : MonoBehaviour
 
     void FixedUpdate()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (owner == null || !owner.IsSpawned)
         {
             Destroy(gameObject);
@@ -249,6 +251,7 @@ public class PulseBombVisual : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         age += Time.deltaTime;
         if (age > 10f)
         {

@@ -41,6 +41,7 @@ public class FlashAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || ability == null) return;
 
         // nabiti se doplnuji jedno po druhem
@@ -285,6 +286,7 @@ public class FlashGrenadeVisual : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         age += Time.deltaTime;
         transform.position = Vector3.Lerp(from, to, age / seconds);
         if (spin != 0f) transform.Rotate(0f, 0f, spin * Time.deltaTime, Space.Self);

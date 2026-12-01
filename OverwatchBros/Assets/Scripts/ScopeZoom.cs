@@ -32,6 +32,7 @@ public class ScopeZoom : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Ui.Auto();
         // bot: pribliseni jen jako stav (nabijeni rany, pomalejsi chuze), bez zmeny kamery
         if (fpc != null && fpc.Bot != null && hero != null && fpc.IsSpawned && fpc.IsOwner)
         {

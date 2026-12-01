@@ -58,8 +58,9 @@ public class PushRobot : MonoBehaviour
             if (cars[team] == null || route == null) continue;
             Vector3 forward = cars[team].forward;
             forward.y = 0f;
+            // (natoceni ze sceny = 1. kolo, strany neprohozene)
             carYaw[team] = forward.sqrMagnitude > 1e-4f
-                ? Vector3.SignedAngle(route.Forward(MatchManager.PushCarStart(route, team)), forward, Vector3.up) : 0f;
+                ? Vector3.SignedAngle(route.Forward(MatchManager.PushCarStart(route, team, false)), forward, Vector3.up) : 0f;
         }
         carBoxes = new BoxCollider[2];
         creaks = new AudioSource[2];
@@ -194,6 +195,7 @@ public class PushRobot : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         if (route == null) route = PushRoute.Active;
         if (route == null || giant == null) return;
         float dt = Time.deltaTime;
@@ -203,7 +205,19 @@ public class PushRobot : MonoBehaviour
         float robotTarget = route.Center, rate = 0f;
         int owner = -1, state = MatchManager.PushIdle;
         var carTarget = new[] { MatchManager.PushCarStart(route, 0), MatchManager.PushCarStart(route, 1) };
-        if (live)
+        // POTG: Honza a Yarisy tam, kde byli v zaznamu (ne kde skoncil zapas)
+        var recorded = ReplayPlayer.RecordedPush;
+        if (recorded != null)
+        {
+            live = true;
+            robotTarget = Mathf.Clamp(recorded.pushRobot, 0f, route.Length);
+            rate = recorded.pushRate;
+            owner = recorded.pushOwner;
+            state = recorded.pushState;
+            if (recorded.pushCar0 >= 0f) carTarget[0] = recorded.pushCar0;
+            if (recorded.pushCar1 >= 0f) carTarget[1] = recorded.pushCar1;
+        }
+        else if (live)
         {
             float raw = match.PushRobotOf(route);
             if (raw != lastRobotValue)
@@ -224,7 +238,9 @@ public class PushRobot : MonoBehaviour
         DisplayRobot = displayRobot;
         bool pushing = live && state == MatchManager.PushPushing && owner >= 0;
 
-        // Yarisy: tlaceny jede s Honzou, druhy stoji, kde ho nechali
+        // Yarisy: tlaceny jede s Honzou, druhy stoji, kde ho nechali. Ve 2. kole (vymena stran) tlaci tym svuj Yaris
+        // opacnym smerem - auto se otoci, at jede predkem dopredu.
+        float turn = MatchManager.PushSwapped ? 180f : 0f;
         for (int team = 0; team < 2; team++)
         {
             float target = pushing && owner == team ? displayRobot + MatchManager.PushDirection(team) * route.robotOffset : carTarget[team];
@@ -237,7 +253,7 @@ public class PushRobot : MonoBehaviour
             along.y = 0f;
             cars[team].SetPositionAndRotation(route.Point(displayCar[team]),
                 Quaternion.LookRotation(along.sqrMagnitude > 1e-4f ? along.normalized : route.Forward(displayCar[team]), Vector3.up)
-                * Quaternion.Euler(0f, carYaw[team], 0f));
+                * Quaternion.Euler(0f, carYaw[team] + turn, 0f));
         }
 
         // obr: pri tlaceni k Yarisu, pri behu ve smeru behu, na startu bokem (mezi auty)
@@ -258,7 +274,7 @@ public class PushRobot : MonoBehaviour
         pushPose = Mathf.MoveTowards(pushPose, pushing ? 1f : 0f, dt * 2.5f);
 
         Sounds(dt, pushing, owner, rate, live);
-        NudgePlayers();
+        if (recorded == null) NudgePlayers();   // (v zaznamu neodtlacovat zive hrace podle tehdejsi polohy)
         UpdateZone(live, owner, state);
     }
 
@@ -352,6 +368,7 @@ public class PushRobot : MonoBehaviour
     // Pri tlaceni ma obr ruce natazene pred sebe (opreny o Yaris) - pres animaci chuze.
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         if (pushPose <= 0.001f || leftUpper == null || rightUpper == null || giant == null) return;
         Vector3 forward = giant.forward;
         AimArm(leftUpper, leftLower, leftHand, (forward * 0.92f - giant.up * 0.28f - giant.right * 0.12f).normalized);

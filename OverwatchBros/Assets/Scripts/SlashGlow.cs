@@ -210,6 +210,7 @@ public class SlashGlow : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         age += Time.deltaTime;
         if (age >= life)
         {

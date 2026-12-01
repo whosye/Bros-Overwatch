@@ -134,6 +134,7 @@ public class RushAbility : NetworkBehaviour, ICooldownCut
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (IsOwner)
             OwnerUpdate();
 

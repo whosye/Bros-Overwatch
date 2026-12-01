@@ -69,13 +69,16 @@ public class PushRouteMarks : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         if (!built || Time.time < nextRefresh) return;
         nextRefresh = Time.time + 0.25f;
         var match = MatchManager.Instance;
         for (int k = 0; k < checkpointCount; k++)
         {
-            bool reached = match != null && match.IsSpawned && match.PushCheckpointsOf(checkpointTeam[k]) > checkpointIndex[k];
-            Color color = reached ? UiKit.TeamColor(checkpointTeam[k]) : Mark;
+            // checkpointTeam = strana trasy; ve 2. kole (vymena stran) k ni tlaci druhy tym
+            int team = MatchManager.PushSide(checkpointTeam[k]);
+            bool reached = match != null && match.IsSpawned && match.PushCheckpointsOf(team) > checkpointIndex[k];
+            Color color = reached ? UiKit.TeamColor(team) : Mark;
             color.a = Mark.a;
             var line = checkpointLines[k];
             if (line != null && line.startColor != color) line.startColor = line.endColor = color;

@@ -40,6 +40,7 @@ public class RapidFireAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (!IsOwner || ability == null) return;
 
         if (active)

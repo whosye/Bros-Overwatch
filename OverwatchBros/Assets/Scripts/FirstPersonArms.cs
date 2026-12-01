@@ -22,22 +22,138 @@ public class FirstPersonArms
 
     // Zasobnik hotovych rukou podle modelu postavy: killcam a POTG je jinak stavely pri kazdem prehrani znovu
     // (kopie celeho modelu postavy a orezani siti na paze - zasek ~50 ms). Ruce se vraceji pri prestavbe zbrani
-    // (Release) a pri dalsim Create se stejnym modelem se jen znovu pripoji.
-    static readonly Dictionary<GameObject, FirstPersonArms> pool = new Dictionary<GameObject, FirstPersonArms>();
+    // (Release) a pri dalsim Create se stejnym modelem se jen znovu pripoji. Pro kazdy model az dvoje: vlastni ruce
+    // hrace a killcam / POTG z pohledu stejneho hrdiny (druhe se jinak stavely uprostred prehravani, ~80 ms).
+    const int MaxPooledPerModel = 2;
+    static readonly Dictionary<GameObject, List<FirstPersonArms>> pool = new Dictionary<GameObject, List<FirstPersonArms>>();
     static Transform poolRoot;
+    // modely, ze kterych ruce udelat nejdou (ne Humanoid) - zkusi se jen jednou
+    static readonly HashSet<GameObject> unusable = new HashSet<GameObject>();
+    // orezane site pazi podle puvodni site (stejny model = stejny vysledek; null = cast bez pazi se vypne)
+    static readonly Dictionary<Mesh, Mesh> trimmedMeshes = new Dictionary<Mesh, Mesh>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetPool()
     {
         pool.Clear();
         poolRoot = null;
+        unusable.Clear();
+        trimmedMeshes.Clear();
+        prewarmQueue.Clear();
+        prewarmRunner = null;
+        prewarmInFlight = null;
     }
 
-    // Ruce zpet do zasobniku (pred znicenim drzaku zbrani); pro jeden model se drzi jedny, dalsi se zahodi.
+    static int PooledCount(GameObject prefab)
+    {
+        if (prefab == null || !pool.TryGetValue(prefab, out var list)) return 0;
+        for (int i = list.Count - 1; i >= 0; i--)
+            if (list[i] == null || list[i].rig == null) list.RemoveAt(i);
+        return list.Count;
+    }
+
+    static FirstPersonArms TakePooled(GameObject prefab)
+    {
+        if (PooledCount(prefab) == 0) return null;
+        var list = pool[prefab];
+        var arms = list[list.Count - 1];
+        list.RemoveAt(list.Count - 1);
+        return arms;
+    }
+
+    // ---------------- priprava dopredu ----------------
+    // Killcam ukazuje ruce hrdiny, ktery hrace zabil. Pro kazdy novy model se ruce stavely az pri killcamu (kopie celeho
+    // modelu postavy + orezani siti: 70-200 ms, u hosta to zastavilo hru vsem). Proto se pripravi dopredu pro kazdeho
+    // hrdinu, ktery se ve hre objevi: kopie postavy vznika mimo hlavni vlakno (InstantiateAsync), hlavni vlakno jen
+    // orizne site; po jednom modelu, ne behem killcamu / POTG. Hotove ruce cekaji v zasobniku.
+    // Hned po spusteni se postupne pripravi ruce vsech hrdinu (v menu, kde zasek nevadi) - pri zmene hrdiny ve hre se
+    // jinak stavely na miste (~70 ms). Hrdinove ve hre maji prednost (soon).
+    static readonly List<GameObject> prewarmQueue = new List<GameObject>();
+    static PrewarmRunner prewarmRunner;
+    static GameObject prewarmInFlight;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void PrewarmAllHeroes()
+    {
+        if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
+        foreach (var hero in HeroRegistry.All)
+            if (hero != null) Prewarm(hero.characterPrefab);
+    }
+
+    public static void Prewarm(GameObject characterPrefab, bool soon = false)
+    {
+        if (characterPrefab == null || !Application.isPlaying) return;
+        if (unusable.Contains(characterPrefab) || characterPrefab == prewarmInFlight || PooledCount(characterPrefab) > 0) return;
+        int queued = prewarmQueue.IndexOf(characterPrefab);
+        if (queued >= 0)
+        {
+            if (soon && queued > 0)
+            {
+                prewarmQueue.RemoveAt(queued);
+                prewarmQueue.Insert(0, characterPrefab);
+            }
+            return;
+        }
+        if (soon) prewarmQueue.Insert(0, characterPrefab);
+        else prewarmQueue.Add(characterPrefab);
+        if (prewarmRunner == null)
+        {
+            var holder = new GameObject("FpArmsPrewarm");
+            Object.DontDestroyOnLoad(holder);
+            holder.transform.position = new Vector3(0f, -5000f, 0f);   // (kopie postavy je chvili aktivni - daleko pod mapou)
+            prewarmRunner = holder.AddComponent<PrewarmRunner>();
+        }
+    }
+
+    class PrewarmRunner : MonoBehaviour
+    {
+        AsyncInstantiateOperation<GameObject> operation;
+        GameObject operationPrefab;
+        float nextAt;
+
+        void Update()
+        {
+            if (operation != null)
+            {
+                if (!operation.isDone) return;
+                var result = operation.Result;
+                var rig = result != null && result.Length > 0 ? result[0] : null;
+                var prefab = operationPrefab;
+                operation = null;
+                operationPrefab = null;
+                prewarmInFlight = null;
+                nextAt = Time.unscaledTime + 0.5f;
+                if (rig == null) return;
+                if (prefab == null || PooledCount(prefab) > 0)
+                {
+                    Destroy(rig);
+                    return;
+                }
+                using (PerfMarkers.FpArms.Auto())
+                {
+                    var arms = Setup(rig, prefab);
+                    if (arms != null) Release(arms);
+                    else unusable.Add(prefab);
+                }
+                return;
+            }
+
+            if (prewarmQueue.Count == 0 || Time.unscaledTime < nextAt) return;
+            if (ReplayPlayer.Active || PotgIntro.Active) return;   // behem prehravani a uvodni scenky nic
+            var next = prewarmQueue[0];
+            prewarmQueue.RemoveAt(0);
+            if (next == null || unusable.Contains(next) || PooledCount(next) > 0) return;
+            operationPrefab = next;
+            prewarmInFlight = next;
+            operation = InstantiateAsync(next, transform);
+        }
+    }
+
+    // Ruce zpet do zasobniku (pred znicenim drzaku zbrani); pro jeden model se drzi nejvys MaxPooledPerModel, dalsi se zahodi.
     public static void Release(FirstPersonArms arms)
     {
         if (arms == null || arms.rig == null) return;
-        if (arms.prefab == null || (pool.TryGetValue(arms.prefab, out var kept) && kept != null && kept.rig != null))
+        if (arms.prefab == null || PooledCount(arms.prefab) >= MaxPooledPerModel)
         {
             Object.Destroy(arms.rig);
             return;
@@ -50,7 +166,9 @@ public class FirstPersonArms
             poolRoot = holder.transform;
         }
         arms.rig.transform.SetParent(poolRoot, false);
-        pool[arms.prefab] = arms;
+        if (!pool.TryGetValue(arms.prefab, out var list))
+            pool[arms.prefab] = list = new List<FirstPersonArms>(MaxPooledPerModel);
+        list.Add(arms);
     }
 
     // Znovu pouzite ruce: k nove kamere, paze mimo obraz, prsty ve vychozi pesti, konecky prstu videt.
@@ -79,18 +197,32 @@ public class FirstPersonArms
 
     public static FirstPersonArms Create(Transform cameraRoot, GameObject characterPrefab)
     {
-        if (characterPrefab == null) return null;
-        if (pool.TryGetValue(characterPrefab, out var pooled))
+        using (PerfMarkers.FpArms.Auto())
+            return CreateArms(cameraRoot, characterPrefab);
+    }
+
+    static FirstPersonArms CreateArms(Transform cameraRoot, GameObject characterPrefab)
+    {
+        if (characterPrefab == null || unusable.Contains(characterPrefab)) return null;
+        var pooled = TakePooled(characterPrefab);
+        if (pooled != null)
         {
-            pool.Remove(characterPrefab);
-            if (pooled != null && pooled.rig != null)
-            {
-                pooled.Reuse(cameraRoot);
-                return pooled;
-            }
+            pooled.Reuse(cameraRoot);
+            // posledni hotove ruce tohoto modelu jsou ted v pouziti - dalsi (killcam / POTG z pohledu stejneho
+            // hrdiny) se pripravi na pozadi
+            if (PooledCount(characterPrefab) == 0) Prewarm(characterPrefab);
+            return pooled;
         }
 
-        var rig = Object.Instantiate(characterPrefab, cameraRoot);
+        var arms = Setup(Object.Instantiate(characterPrefab, cameraRoot), characterPrefab);
+        if (arms == null) unusable.Add(characterPrefab);
+        else Prewarm(characterPrefab);   // (a dalsi na pozadi, viz vyse)
+        return arms;
+    }
+
+    // Z kopie modelu postavy (pod kamerou nebo pod drzakem pripravy) udela ruce: jen paze, poloha vuci rodici.
+    static FirstPersonArms Setup(GameObject rig, GameObject characterPrefab)
+    {
         rig.name = "FpArms";
         rig.transform.localPosition = Vector3.zero;
         rig.transform.localRotation = Quaternion.identity;
@@ -188,57 +320,12 @@ public class FirstPersonArms
         foreach (var skinned in rig.GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
             var mesh = skinned.sharedMesh;
-            var bones = skinned.bones;
-            if (mesh == null || !mesh.isReadable || bones == null || bones.Length == 0) continue;
-
-            var armBone = new bool[bones.Length];
-            bool anyArm = false;
-            for (int i = 0; i < bones.Length; i++)
-            {
-                var bone = bones[i];
-                armBone[i] = bone != null && (bone.IsChildOf(rightUpper) || bone.IsChildOf(leftUpper));
-                anyArm |= armBone[i];
-            }
-            if (!anyArm)
-            {
-                skinned.enabled = false;   // cast bez pazi (napr. kalhoty, boty)
-                continue;
-            }
-
-            var weights = mesh.boneWeights;
-            if (weights == null || weights.Length != mesh.vertexCount) continue;
-            var onArm = new bool[weights.Length];
-            for (int v = 0; v < weights.Length; v++)
-            {
-                var w = weights[v];
-                float arm = (armBone[w.boneIndex0] ? w.weight0 : 0f) + (armBone[w.boneIndex1] ? w.weight1 : 0f)
-                    + (armBone[w.boneIndex2] ? w.weight2 : 0f) + (armBone[w.boneIndex3] ? w.weight3 : 0f);
-                onArm[v] = arm > 0.5f;
-            }
-
-            var trimmed = Object.Instantiate(mesh);
-            trimmed.name = mesh.name + "_Arms";
-            bool kept = false;
-            for (int sub = 0; sub < mesh.subMeshCount; sub++)
-            {
-                var triangles = mesh.GetTriangles(sub);
-                var keep = new System.Collections.Generic.List<int>(triangles.Length);
-                for (int t = 0; t + 2 < triangles.Length; t += 3)
-                {
-                    if (!onArm[triangles[t]] || !onArm[triangles[t + 1]] || !onArm[triangles[t + 2]]) continue;
-                    keep.Add(triangles[t]);
-                    keep.Add(triangles[t + 1]);
-                    keep.Add(triangles[t + 2]);
-                }
-                trimmed.SetTriangles(keep, sub);
-                kept |= keep.Count > 0;
-            }
-            if (kept) skinned.sharedMesh = trimmed;
-            else
-            {
-                Object.Destroy(trimmed);
-                skinned.enabled = false;
-            }
+            if (mesh == null) continue;
+            // (dalsi ruce ze stejneho modelu: orezana sit uz je hotova, znovu se neprochazi)
+            if (!trimmedMeshes.TryGetValue(mesh, out var arms))
+                trimmedMeshes[mesh] = arms = TrimMesh(skinned, mesh, rightUpper, leftUpper);
+            if (arms == null) skinned.enabled = false;   // cast bez pazi (napr. kalhoty, boty)
+            else if (arms != mesh) skinned.sharedMesh = arms;
         }
 
         // pevne (neskinovane) casti: jen to, co je pripojene k pazi (napr. hodinky), zbytek pryc
@@ -247,15 +334,65 @@ public class FirstPersonArms
                 renderer.enabled = false;
     }
 
+    // Sit jen s trojuhelniky pazi. null = na pazich nic neni (cast se vypne), puvodni sit = orezat nejde (zustane).
+    static Mesh TrimMesh(SkinnedMeshRenderer skinned, Mesh mesh, Transform rightUpper, Transform leftUpper)
+    {
+        var bones = skinned.bones;
+        if (!mesh.isReadable || bones == null || bones.Length == 0) return mesh;
+
+        var armBone = new bool[bones.Length];
+        bool anyArm = false;
+        for (int i = 0; i < bones.Length; i++)
+        {
+            var bone = bones[i];
+            armBone[i] = bone != null && (bone.IsChildOf(rightUpper) || bone.IsChildOf(leftUpper));
+            anyArm |= armBone[i];
+        }
+        if (!anyArm) return null;
+
+        var weights = mesh.boneWeights;
+        if (weights == null || weights.Length != mesh.vertexCount) return mesh;
+        var onArm = new bool[weights.Length];
+        for (int v = 0; v < weights.Length; v++)
+        {
+            var w = weights[v];
+            float arm = (armBone[w.boneIndex0] ? w.weight0 : 0f) + (armBone[w.boneIndex1] ? w.weight1 : 0f)
+                + (armBone[w.boneIndex2] ? w.weight2 : 0f) + (armBone[w.boneIndex3] ? w.weight3 : 0f);
+            onArm[v] = arm > 0.5f;
+        }
+
+        var trimmed = Object.Instantiate(mesh);
+        trimmed.name = mesh.name + "_Arms";
+        bool kept = false;
+        for (int sub = 0; sub < mesh.subMeshCount; sub++)
+        {
+            var triangles = mesh.GetTriangles(sub);
+            var keep = new List<int>(triangles.Length);
+            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            {
+                if (!onArm[triangles[t]] || !onArm[triangles[t + 1]] || !onArm[triangles[t + 2]]) continue;
+                keep.Add(triangles[t]);
+                keep.Add(triangles[t + 1]);
+                keep.Add(triangles[t + 2]);
+            }
+            trimmed.SetTriangles(keep, sub);
+            kept |= keep.Count > 0;
+        }
+        if (kept) return trimmed;
+        Object.Destroy(trimmed);
+        return null;
+    }
+
     static void CurlFingers(Animator animator, Transform root)
     {
         var handler = new HumanPoseHandler(animator.avatar, root);
         var pose = new HumanPose();
         handler.GetHumanPose(ref pose);
 
-        for (int i = 0; i < HumanTrait.MuscleCount && i < pose.muscles.Length; i++)
+        var names = HumanMuscles.Names;
+        for (int i = 0; i < names.Length && i < pose.muscles.Length; i++)
         {
-            string name = HumanTrait.MuscleName[i];
+            string name = names[i];
             if (!name.Contains("Stretched")) continue;
 
             if (name.Contains("Thumb"))
@@ -290,9 +427,10 @@ public class FirstPersonArms
         var pose = new HumanPose();
         handler.GetHumanPose(ref pose);
         string prefix = right ? "RightHand." : "LeftHand.";
-        for (int i = 0; i < HumanTrait.MuscleCount && i < pose.muscles.Length; i++)
+        var names = HumanMuscles.Names;
+        for (int i = 0; i < names.Length && i < pose.muscles.Length; i++)
         {
-            string name = HumanTrait.MuscleName[i];
+            string name = names[i];
             if (!name.StartsWith(prefix) || !name.Contains("Stretched")) continue;
             pose.muscles[i] = name.Contains("Thumb") ? thumb : fingers;
         }
@@ -308,9 +446,10 @@ public class FirstPersonArms
         var handler = new HumanPoseHandler(animator.avatar, rig.transform);
         var pose = new HumanPose();
         handler.GetHumanPose(ref pose);
-        for (int i = 0; i < HumanTrait.MuscleCount && i < pose.muscles.Length; i++)
+        var names = HumanMuscles.Names;
+        for (int i = 0; i < names.Length && i < pose.muscles.Length; i++)
         {
-            string name = HumanTrait.MuscleName[i];
+            string name = names[i];
             if (name.StartsWith("LeftHand.Index") && name.Contains("Stretched"))
                 pose.muscles[i] = on ? 0.7f : -0.85f;
         }
@@ -402,9 +541,10 @@ public class FirstPersonArms
         var pose = new HumanPose();
         handler.GetHumanPose(ref pose);
         string prefix = right ? "RightHand.Index." : "LeftHand.Index.";
-        for (int i = 0; i < HumanTrait.MuscleCount && i < pose.muscles.Length; i++)
+        var names = HumanMuscles.Names;
+        for (int i = 0; i < names.Length && i < pose.muscles.Length; i++)
         {
-            string name = HumanTrait.MuscleName[i];
+            string name = names[i];
             if (!name.StartsWith(prefix) || !name.Contains("Stretched")) continue;
             pose.muscles[i] = name.Contains(".1 ") ? proximal : name.Contains(".2 ") ? middle : distal;
         }

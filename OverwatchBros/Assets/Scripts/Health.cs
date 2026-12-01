@@ -54,6 +54,7 @@ public class Health : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.PlayerHealth.Auto();
         if (!IsServer) return;
 
         if (shield.Value > 0f && Time.time >= shieldHoldUntil)

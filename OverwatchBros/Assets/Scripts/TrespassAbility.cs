@@ -45,6 +45,7 @@ public class TrespassAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         if (IsServer && serverActive) ServerTick();
         if (!IsOwner || ability == null) return;
 

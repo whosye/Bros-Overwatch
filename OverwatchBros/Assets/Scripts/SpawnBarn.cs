@@ -216,7 +216,9 @@ public class SpawnBarn : MonoBehaviour
 
         var door = GameObject.CreatePrimitive(PrimitiveType.Cube);
         door.name = "DvereSpawnu";
-        Destroy(door.GetComponent<Collider>());   // strely i hraci (podle pravidel nize) prochazi
+        // strely i hraci (podle pravidel nize) prochazi; hned, ne az na konci snimku - jinak by se kolize dveri
+        // dostala do navigacni site botu (stavi se po zapnuti mapy) a boti by ze stodoly nevysli
+        DestroyImmediate(door.GetComponent<Collider>());
         door.transform.SetParent(transform, true);
         door.transform.position = WallPoint(alongX, sign, mid, 0.15f, c, e, floorTop + height * 0.5f);
         door.transform.rotation = Quaternion.LookRotation(Outward(alongX, sign), Vector3.up);
@@ -235,6 +237,7 @@ public class SpawnBarn : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         if (Time.time >= nextOwnerCheck)
         {
             nextOwnerCheck = Time.time + 0.2f;
@@ -276,6 +279,7 @@ public class SpawnBarn : MonoBehaviour
     // Po pohybu postav (LateUpdate): nepovoleny prechod hranou stodoly = zpet.
     void LateUpdate()
     {
+        using var perfScope = PerfMarkers.MapObjects.Auto();
         foreach (var fpc in FirstPersonController.All)
         {
             if (fpc == null || !fpc.IsSpawned || !fpc.IsOwner) continue;

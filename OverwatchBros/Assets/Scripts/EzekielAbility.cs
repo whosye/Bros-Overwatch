@@ -122,6 +122,7 @@ public class EzekielAbility : NetworkBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         UpdateVisual();
 
         if (!IsOwner || ability == null) return;
@@ -646,6 +647,7 @@ public class HolyBeam : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Abilities.Auto();
         age += Time.deltaTime;
         float t = Mathf.Clamp01(age / Lifetime);
         // rychle naskoci do plne sirky, pak se zuzi a zmizi

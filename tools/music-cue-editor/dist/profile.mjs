@@ -16,6 +16,7 @@ export const GROUPS = [
     ['push.setup', 'Odpočet do otevření', true], ['push.start', 'Start kola'],
     ['push.checkpoint', 'Dosažení checkpointu'], ['push.near_end', 'Vozík blízko cíle', true],
     ['push.overtime', 'Prodloužení', true],
+    ['push.intermission', 'Konec 1. kola a výměna stran', true],
     ['push.results', 'Výsledky zápasu'],
   ] },
   { name: 'Play of the Game', cues: [['potg', 'Play of the Game']] },

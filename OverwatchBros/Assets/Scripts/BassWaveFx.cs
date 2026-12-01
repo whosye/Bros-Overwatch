@@ -120,6 +120,7 @@ public class BassWaveFx : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         age += Time.deltaTime;
         bool alive = false;
         for (int i = 0; i < rings.Length; i++)

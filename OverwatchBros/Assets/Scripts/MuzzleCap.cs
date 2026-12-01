@@ -33,6 +33,7 @@ public class MuzzleCap : MonoBehaviour
 
     void Update()
     {
+        using var perfScope = PerfMarkers.Effects.Auto();
         t += Time.deltaTime;
         if (t < openSeconds)
             angle = Mathf.Lerp(from, openAngle, Mathf.SmoothStep(0f, 1f, t / openSeconds));

@@ -298,7 +298,22 @@ public class PotgRecorder : NetworkBehaviour
         }
 
         if (bestClip != null && bestClip.frames.Count > 1)
-            StartCoroutine(SendClip(bestClip.Serialize(), ClipHero(bestClip)));
+            StartCoroutine(PackAndSend(bestClip, ClipHero(bestClip)));
+    }
+
+    // Zabaleni zaznamu (u dlouheho klipu stovky ms) bezi ve vedlejsim vlakne - u hosta by jinak na tu dobu stala hra
+    // vsem. Klip se po vyriznuti uz nemeni (snimky maji vlastni pole, sablony se jen sdileji), takze je to bezpecne.
+    IEnumerator PackAndSend(ReplayClip clip, int heroIndex)
+    {
+        var task = System.Threading.Tasks.Task.Run(() => clip.Serialize());
+        while (!task.IsCompleted) yield return null;
+        if (task.IsFaulted || task.Result == null)
+        {
+            Debug.LogWarning("[POTG] Zaznam nejde zabalit: " + task.Exception?.GetBaseException().Message);
+            yield break;
+        }
+        if (!IsSpawned) yield break;
+        yield return SendClip(task.Result, heroIndex);
     }
 
     // Hrdina, se kterym hrac akci udelal (posledni snimek klipu), at intro i jmeno sedi i po zmene postavy.
