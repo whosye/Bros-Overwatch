@@ -13,14 +13,14 @@ MonoBehaviour:
   m_Name: Grapple_Data
   m_EditorClassIdentifier: Assembly-CSharp::AbilityDefinition
   abilityName: "H\xE1k"
-  description: "Vyst\u0159el\u00ed\u0161 lano a p\u0159it\u00e1hne\u0161 se tam, kam m\u00ed\u0159\u00ed\u0161 (st\u0159echa, rozhledna, pry\u010d z boje). Chyt\u00ed se jen zd\u00ed a p\u0159edm\u011bt\u016f; kdy\u017e netref\u00ed, cooldown neza\u010dne."
+  description: Hák dosáhne 50 m. Během přitahování řídíš směr pomocí WASD. Mezerníkem pusť lano a pokračuj v letu se získanou rychlostí.
   icon: {fileID: 2800000, guid: 16c32ecf81f4b794c96ab7a91017f312, type: 3}
-  cooldown: 8
+  cooldown: 6
   ultCost: 0
   power: 0
   duration: 0.2
   radius: 6
-  range: 25
+  range: 50
   knockback: 0
   charges: 1
   sound: {fileID: 0}
@@ -31,6 +31,6 @@ MonoBehaviour:
   blockSpeed: 0.5
   regenDelay: 5
   regenTime: 6
-  speed: 22
+  speed: 29
   tickInterval: 0.25
   healRatio: 1

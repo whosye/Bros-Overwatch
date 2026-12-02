@@ -11,6 +11,25 @@ public partial class HeldWeapons
     float sniperAim, sniperAbilityBlend;
 
     public bool GhostScoped;
+    float gestureStart = -10f;
+    bool smokeGesture;
+
+    public Transform SniperLeftHand => root != null && root.activeInHierarchy && fpArms?.LeftWrist != null
+        ? fpArms.LeftWrist : visual != null ? visual.GetGrip(false) : null;
+
+    public void PlaySniperGesture(bool smoke)
+    {
+        smokeGesture = smoke;
+        gestureStart = Time.time;
+    }
+
+    Vector3 GestureGrip(Vector3 support, Transform frame)
+    {
+        float t = Mathf.Clamp01((Time.time - gestureStart) / 0.30f);
+        float reach = Mathf.Sin(t * Mathf.PI);
+        float lift = smokeGesture ? Mathf.Sin(t * 2f * Mathf.PI) * 0.24f : 0.16f * reach;
+        return support + frame.TransformDirection(new Vector3(-0.19f * reach, lift, 0.27f * reach));
+    }
 
     static bool HasSniperVisual(WeaponDefinition weapon) =>
         weapon != null && weapon.heldPrefab != null && weapon.heldPrefab.TryGetComponent<SniperRifleVisual>(out _);
@@ -118,7 +137,7 @@ public partial class HeldWeapons
         hand.holder.SetPositionAndRotation(grip - rotation * hand.grip, rotation);
 
         SolveSniperArm(bodyMainArm, rifle.TriggerHand(SniperCycle), hand.holder, body, false, 1f - sniperAbilityBlend);
-        SolveSniperArm(bodySupportArm, rifle.SupportHand(SniperReload), hand.holder, body, true, 1f - sniperAbilityBlend);
+        SolveSniperArm(bodySupportArm, GestureGrip(rifle.SupportHand(SniperReload), body), hand.holder, body, true, 1f - sniperAbilityBlend);
     }
 
     static void SolveSniperArm(FirstPersonArms.Arm arm, Vector3 target, Transform holder, Transform body, bool support, float weight)

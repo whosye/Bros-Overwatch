@@ -37035,6 +37035,7 @@ GameObject:
   - component: {fileID: 37663408}
   - component: {fileID: 37663407}
   - component: {fileID: 37663406}
+  - component: {fileID: 2120907000}
   m_Layer: 0
   m_Name: Stit
   m_TagString: Untagged
@@ -37042,6 +37043,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 4
   m_IsActive: 1
+--- !u!64 &2120907000
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 37663404}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 498356696}
 --- !u!4 &37663405
 Transform:
   m_ObjectHideFlags: 0
@@ -274490,6 +274513,7 @@ GameObject:
   - component: {fileID: 305693798}
   - component: {fileID: 305693797}
   - component: {fileID: 305693796}
+  - component: {fileID: 2120907001}
   m_Layer: 0
   m_Name: Stit (1)
   m_TagString: Untagged
@@ -274497,6 +274521,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 4
   m_IsActive: 1
+--- !u!64 &2120907001
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 305693794}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 1889237257}
 --- !u!4 &305693795
 Transform:
   m_ObjectHideFlags: 0
@@ -1417569,6 +1417615,7 @@ GameObject:
   - component: {fileID: 1579252205}
   - component: {fileID: 1579252204}
   - component: {fileID: 1579252203}
+  - component: {fileID: 2120907002}
   m_Layer: 0
   m_Name: Stit (1)
   m_TagString: Untagged
@@ -1417576,6 +1417623,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 4
   m_IsActive: 1
+--- !u!64 &2120907002
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1579252201}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 454797116}
 --- !u!4 &1579252202
 Transform:
   m_ObjectHideFlags: 0
@@ -1537629,6 +1537698,7 @@ GameObject:
   - component: {fileID: 1710729450}
   - component: {fileID: 1710729449}
   - component: {fileID: 1710729451}
+  - component: {fileID: 2120907003}
   m_Layer: 0
   m_Name: Stit
   m_TagString: Untagged
@@ -1537636,6 +1537706,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 4
   m_IsActive: 1
+--- !u!64 &2120907003
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1710729447}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 1935013491}
 --- !u!4 &1710729448
 Transform:
   m_ObjectHideFlags: 0

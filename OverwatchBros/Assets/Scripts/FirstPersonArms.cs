@@ -419,6 +419,8 @@ public class FirstPersonArms
     }
 
     // Sevreni prstu jedne ruky (-1 = pest, -0.85 = vychozi drzeni zbrane); palec zvlast.
+    public Transform LeftWrist => arms[1]?.hand;
+
     public void CurlHand(bool right, float fingers, float thumb)
     {
         var animator = rig != null ? rig.GetComponent<Animator>() : null;

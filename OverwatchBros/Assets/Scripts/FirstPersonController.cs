@@ -160,11 +160,13 @@ public class FirstPersonController : NetworkBehaviour
         slowFactor = Mathf.Clamp(factor, 0.1f, 1f);
     }
 
-    // Vlastni pritazeni (sniperuv hak): hrac se plynule pritahne na misto.
-    public void OwnerGrapplePull(Vector3 destination, float seconds, Vector3 anchor, Vector3 normal)
+    public bool Grappling => pulling && grappleAutoMantle;
+    Vector3 grappleVelocity;
+    int grappleStartFrame;
+
+    public void OwnerGrapplePull(Vector3 destination, float speed, Vector3 anchor, Vector3 normal)
     {
         if (!IsOwner || IsDead) return;
-
         pulling = true;
         mantling = false;
         grappleAutoMantle = true;
@@ -173,11 +175,52 @@ public class FirstPersonController : NetworkBehaviour
         if (Mathf.Abs(normal.y) > 0.3f || grappleInward.sqrMagnitude < 0.01f)
             grappleInward = Vector3.ProjectOnPlane(anchor - transform.position, Vector3.up).normalized;
         pullTarget = destination;
-        pullTimeLeft = Mathf.Max(0.05f, seconds) + 0.15f;
-        pullSpeed = Vector3.Distance(transform.position, destination) / Mathf.Max(0.05f, seconds);
+        pullSpeed = speed;
+        pullTimeLeft = GrappleAbility.PullTimeout(Vector3.Distance(transform.position, destination), speed);
+        grappleStartFrame = Time.frameCount;
+        grappleVelocity = movementVelocity + externalVelocity + Vector3.up * verticalVelocity;
+        if (controller.isGrounded && Bot == null && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+            grappleVelocity.y = Mathf.Sqrt(jumpHeight * -2f * JumpGravity);
         externalVelocity = Vector3.zero;
-        verticalVelocity = 0f;
     }
+
+    bool TickGrapple()
+    {
+        if (ShootBlocked || Rooted)
+        {
+            pulling = grappleAutoMantle = false;
+            verticalVelocity = 0f;
+            return false;
+        }
+
+        bool release = Time.frameCount != grappleStartFrame && Bot == null && Keyboard.current != null
+            && Keyboard.current.spaceKey.wasPressedThisFrame;
+        float dt = Time.deltaTime;
+        Vector3 toAnchor = pullTarget - transform.position;
+        pullTimeLeft -= dt;
+        if (!release && TryStartGrappleMantle()) return false;
+        if (release || pullTimeLeft <= 0f || toAnchor.magnitude <= Mathf.Max(0.55f, grappleVelocity.magnitude * dt))
+        {
+            pulling = grappleAutoMantle = false;
+            movementVelocity = Vector3.ProjectOnPlane(grappleVelocity, Vector3.up);
+            verticalVelocity = grappleVelocity.y;
+            abilityFlight = false;
+            return true;
+        }
+
+        // Radial acceleration bends the existing jump/strafe velocity towards the anchor.
+        Vector3 acceleration = toAnchor.normalized * (pullSpeed * 2.8f) + Vector3.up * gravity;
+        Vector2 input = MoveInput();
+        Vector3 wish = Vector3.ClampMagnitude(transform.right * input.x + transform.forward * input.y, 1f);
+        acceleration += wish * 26f;
+        Vector3 next = Vector3.ClampMagnitude(grappleVelocity + acceleration * dt, pullSpeed);
+        Vector3 before = transform.position;
+        var flags = controller.Move((grappleVelocity + next) * (0.5f * dt));
+        grappleVelocity = flags == CollisionFlags.None || dt <= 0f ? next : (transform.position - before) / dt;
+        return true;
+    }
+
+    public bool GrappleAirControl { get; set; }
     public bool ShiftReserved { get; set; }
 
     // Pasivni schopnosti hrdiny (nastavuje PlayerHero).
@@ -472,14 +515,13 @@ public class FirstPersonController : NetworkBehaviour
     {
         if (!pulling) return false;
 
-        if (grappleAutoMantle && !ShootBlocked && TryStartGrappleMantle())
-            return false;
+        if (grappleAutoMantle) return TickGrapple();
 
         pullTimeLeft -= Time.deltaTime;
         Vector3 toTarget = pullTarget - transform.position;
         float step = pullSpeed * Time.deltaTime;
 
-        if (IsDead || (grappleAutoMantle && ShootBlocked) || pullTimeLeft <= 0f || toTarget.magnitude <= Mathf.Max(0.25f, step))
+        if (IsDead || pullTimeLeft <= 0f || toTarget.magnitude <= Mathf.Max(0.25f, step))
         {
             pulling = false;
             grappleAutoMantle = false;
@@ -1107,6 +1149,15 @@ public class FirstPersonController : NetworkBehaviour
         ProceduralSfx.PlayForActor(this, ProceduralSfx.Dash, transform.position, 0.5f);
     }
 
+    Vector2 MoveInput()
+    {
+        if (Bot != null) return Bot.Move;
+        var keys = Keyboard.current;
+        if (keys == null) return Vector2.zero;
+        return new Vector2((keys.dKey.isPressed ? 1f : 0f) - (keys.aKey.isPressed ? 1f : 0f),
+            (keys.wKey.isPressed ? 1f : 0f) - (keys.sKey.isPressed ? 1f : 0f));
+    }
+
     void HandleMovement()
     {
         if (driving || riding || pulling || IsDead || AbilityActive || Joining || mantling)
@@ -1148,19 +1199,14 @@ public class FirstPersonController : NetworkBehaviour
 
         if (!frozen)
         {
+            input = MoveInput();
             if (Bot != null)
             {
-                input = Bot.Move;
                 running = Bot.Run;
                 jump = Bot.ConsumeJump();
             }
             else
             {
-                if (Keyboard.current.wKey.isPressed) input.y += 1;
-                if (Keyboard.current.sKey.isPressed) input.y -= 1;
-                if (Keyboard.current.dKey.isPressed) input.x += 1;
-                if (Keyboard.current.aKey.isPressed) input.x -= 1;
-
                 running = Keyboard.current.leftShiftKey.isPressed && !ShiftReserved;
                 jump = Keyboard.current.spaceKey.wasPressedThisFrame;
                 crouch = Keyboard.current.leftCtrlKey.isPressed;
@@ -1201,6 +1247,8 @@ public class FirstPersonController : NetworkBehaviour
         Vector3 beforeMove = transform.position;
         if (frozen || Rooted) movementVelocity = Vector3.zero;
         else if (onLadder || ridingWall) movementVelocity = move * speed;
+        else if (GrappleAirControl && !isGrounded)
+            movementVelocity = PlayerMotion.AirStrafe(movementVelocity, move, speed, Time.deltaTime);
         else movementVelocity = PlayerMotion.Step(movementVelocity,move * speed,speed,directionChangeSeconds,Time.deltaTime);
         var flags = controller.Move((movementVelocity + externalVelocity) * Time.deltaTime);
         Vector3 travelled = transform.position - beforeMove;
@@ -1322,7 +1370,8 @@ public class FirstPersonController : NetworkBehaviour
             if (stepAccumulator >= stride)
             {
                 stepAccumulator %= stride;
-                EmitMovementAudio(AudioSurface.Steps(AudioSurface.AtFeet(this)) + ".step", crouch ? 0.16f : 0.3f, ProceduralSfx.Footstep);
+                float stepScale = hero != null ? hero.FootstepScale(crouch) : 1f;
+                if (stepScale > 0f) EmitMovementAudio(AudioSurface.Steps(AudioSurface.AtFeet(this)) + ".step", (crouch ? 0.16f : 0.3f) * stepScale, ProceduralSfx.Footstep);
             }
         }
     }

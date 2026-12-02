@@ -1,7 +1,6 @@
 using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 // Sniperuv hak (Shift): vystreli lano tam, kam miri (nejdal 'range' m), a plynule se k tomu mistu pritahne
 // (na strechu, na rozhlednu, pryc z boje). Hak se chyti jen sten a predmetu, ne hracu; kdyz nic netrefi, nic se nestane
@@ -14,6 +13,9 @@ public class GrappleAbility : NetworkBehaviour
 
     FirstPersonController fpc;
     float nextUseTime;
+
+    internal static float PullTimeout(float distance, float speed) =>
+        Mathf.Max(1.65f, distance / Mathf.Max(1f, speed) + 0.8f);
 
     public float CooldownRemaining => Mathf.Max(0f, nextUseTime - Time.time);
 
@@ -48,12 +50,37 @@ public class GrappleAbility : NetworkBehaviour
         if (normal.y > 0.6f)
             destination = anchor + Vector3.up * 0.15f;
 
-        float seconds = Mathf.Clamp(Vector3.Distance(transform.position, destination) / Mathf.Max(1f, ability.speed), 0.15f, 1.2f);
-        fpc.OwnerGrapplePull(destination, seconds, anchor, normal);
-
+        fpc.OwnerGrapplePull(destination, ability.speed, anchor, normal);
+        sentRope = true;
         GetComponent<PlayerHero>().SayAbility(ability);
-        RopeServerRpc(anchor, seconds);
+        RopeServerRpc(anchor);
     }
+
+    bool sentRope, ropeVisible;
+
+    void LateUpdate()
+    {
+        if (sentRope && !fpc.Grappling) ReleaseRope();
+    }
+
+    void ReleaseRope()
+    {
+        sentRope = false;
+        ropeVisible = false;
+        if (IsSpawned && IsOwner) StopRopeServerRpc();
+    }
+
+    void OnDisable()
+    {
+        if (sentRope) ReleaseRope();
+        ropeVisible = false;
+    }
+
+    [ServerRpc]
+    void StopRopeServerRpc() => StopRopeClientRpc();
+
+    [ClientRpc]
+    void StopRopeClientRpc() => ropeVisible = false;
 
     bool TryFindAnchor(Vector3 origin, Vector3 direction, out Vector3 point, out Vector3 normal)
     {
@@ -77,17 +104,21 @@ public class GrappleAbility : NetworkBehaviour
     }
 
     [ServerRpc]
-    void RopeServerRpc(Vector3 anchor, float seconds)
+    void RopeServerRpc(Vector3 anchor)
     {
-        RopeClientRpc(anchor, Mathf.Clamp(seconds, 0.1f, 1.5f));
+        RopeClientRpc(anchor);
     }
 
     [ClientRpc]
-    void RopeClientRpc(Vector3 anchor, float seconds)
+    void RopeClientRpc(Vector3 anchor)
     {
-        if (ReplayPlayer.Active) return;
+        if (!enabled || ReplayPlayer.Active || (IsOwner && !sentRope)) return;
+        ropeVisible = true;
+        GetComponent<HeldWeapons>()?.PlaySniperGesture(false);
         ProceduralSfx.PlayForActor(this, CollectedAudioBank.Pick("kondulic_hook.throw", ProceduralSfx.Dash), transform.position, 0.6f);
         var go = new GameObject("GrappleRope");
+        float lifetime = PullTimeout(ability.range + 2f, ability.speed) + 0.4f;
+        Destroy(go, lifetime + 0.2f);
         var line = go.AddComponent<LineRenderer>();
         line.positionCount = 2;
         line.useWorldSpace = true;
@@ -95,25 +126,24 @@ public class GrappleAbility : NetworkBehaviour
         line.material = Fx.ParticleMaterial;
         line.startColor = line.endColor = RopeColor;
         line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        StartCoroutine(Rope(line, anchor, seconds));
+        StartCoroutine(Rope(line, anchor, lifetime));
 
         Fx.Sparks(anchor, new Color(0.8f, 0.8f, 0.8f));
     }
 
-    IEnumerator Rope(LineRenderer line, Vector3 anchor, float seconds)
+    IEnumerator Rope(LineRenderer line, Vector3 anchor, float lifetime)
     {
-        float end = Time.time + seconds + 0.1f;
+        float end = Time.time + lifetime;
         yield return new WaitForSeconds(0.06f);
         var reel = ProceduralSfx.PlayTracked(CollectedAudioBank.Pick("kondulic_hook.reel"), transform.position, 0.55f, 22f,
             spatial: !ProceduralSfx.IsLocalPlayer(this));
         if (reel != null) reel.transform.SetParent(transform, true);
-        while (Time.time < end && line != null)
+        var held = GetComponent<HeldWeapons>();
+        while (ropeVisible && Time.time < end && line != null)
         {
-            // Lano vede od ruky (u majitele od kamery vpravo dole).
-            Vector3 hand = transform.position + Vector3.up * 1.3f + transform.right * 0.3f;
-            if (IsOwner && fpc != null && fpc.playerCamera != null)
-                hand = fpc.playerCamera.transform.position + fpc.playerCamera.transform.right * 0.25f - fpc.playerCamera.transform.up * 0.25f;
-            line.SetPosition(0, hand);
+            // Lano vede od leve ruky.
+            var hand = held != null ? held.SniperLeftHand : null;
+            line.SetPosition(0, hand != null ? hand.position : transform.TransformPoint(new Vector3(-0.3f, 1.3f, 0.1f)));
             line.SetPosition(1, anchor);
             yield return null;
         }

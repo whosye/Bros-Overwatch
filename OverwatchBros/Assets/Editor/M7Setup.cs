@@ -38,7 +38,7 @@ public static class M7Setup
             && prefab.GetComponent<ScoutArrowAbility>() != null && prefab.GetComponent<RapidFireAbility>() != null && prefab.GetComponent<StormAbility>() != null
             && prefab.GetComponent<SleepDartAbility>() != null && prefab.GetComponent<BioticGrenadeAbility>() != null
             && prefab.GetComponent<NanoBoostAbility>() != null && prefab.GetComponent<ScopeZoom>() != null
-            && prefab.GetComponent<GrappleAbility>() != null && prefab.GetComponent<KickAbility>() != null && prefab.GetComponent<InfraAbility>() != null
+            && prefab.GetComponent<GrappleAbility>() != null && prefab.GetComponent<SmokeCapsuleAbility>() != null && prefab.GetComponent<InfraAbility>() != null
             && prefab.GetComponent<BlinkAbility>() != null && prefab.GetComponent<RecallAbility>() != null && prefab.GetComponent<PulseBombAbility>() != null
             && prefab.GetComponent<BardAbility>() != null
             && prefab.GetComponent<SindelAbility>() != null && prefab.GetComponent<EzekielAbility>() != null
@@ -213,7 +213,7 @@ public static class M7Setup
         { "Assets/Data/BioticGrenade_Data.asset", "Assets/Resources/Icons/anna_grenade.png" },
         { "Assets/Data/NanoBoost_Data.asset", "Assets/Resources/Icons/david_monster.png" },
         { "Assets/Data/Grapple_Data.asset", "Assets/Resources/Icons/sniper_grapple.png" },
-        { "Assets/Data/Kick_Data.asset", "Assets/Resources/Icons/sniper_kick.png" },
+        { "Assets/Data/Kick_Data.asset", "Assets/Resources/Icons/sindel_grenade.png" },
         { "Assets/Data/Infra_Data.asset", "Assets/Resources/Icons/sniper_infra.png" },
         { "Assets/Data/Blink_Data.asset", "Assets/Resources/Icons/flanker_blink.png" },
         { "Assets/Data/Recall_Data.asset", "Assets/Resources/Icons/flanker_recall.png" },
@@ -718,19 +718,17 @@ public static class M7Setup
         var grapple = LoadOrCreate<AbilityDefinition>("Assets/Data/Grapple_Data.asset", a =>
         {
             a.abilityName = "Hák";
-            a.cooldown = 8f;
-            a.range = 25f;
-            a.speed = 22f;       // rychlost pritahovani (m/s)
+            a.cooldown = 6f;
+            a.range = 50f;
+            a.speed = 29f;       // rychlost pritahovani (m/s)
         });
 
-        var kick = LoadOrCreate<AbilityDefinition>("Assets/Data/Kick_Data.asset", a =>
+        var smokeCapsule = LoadOrCreate<AbilityDefinition>("Assets/Data/Kick_Data.asset", a =>
         {
-            a.abilityName = "Odkopnutí";
-            a.cooldown = 7f;
-            a.power = 25f;
-            a.range = 2.6f;
-            a.knockback = 13f;   // odhozeni zhruba 6 m
-            a.duration = 1.5f;   // zpomaleni na polovinu
+            a.abilityName = "Kouřová kapsle";
+            a.cooldown = 10f;
+            a.range = 7f;
+            a.duration = 2.5f;
         });
 
         var infra = LoadOrCreate<AbilityDefinition>("Assets/Data/Infra_Data.asset", a =>
@@ -751,8 +749,8 @@ public static class M7Setup
             h.ability = infra;
             h.secondaryAbilityKind = AbilityKind.Grapple;
             h.secondaryAbility = grapple;
-            h.altAbilityKind = AbilityKind.Kick;
-            h.altAbility = kick;
+            h.altAbilityKind = AbilityKind.SmokeCapsule;
+            h.altAbility = smokeCapsule;
             h.sleeveColor = new Color(0.2f, 0.18f, 0.22f);
         });
     }
@@ -1059,7 +1057,7 @@ public static class M7Setup
             AddIfMissing<NanoBoostAbility>(contents);
             AddIfMissing<ScopeZoom>(contents);
             AddIfMissing<GrappleAbility>(contents);
-            AddIfMissing<KickAbility>(contents);
+            AddIfMissing<SmokeCapsuleAbility>(contents);
             AddIfMissing<InfraAbility>(contents);
             AddIfMissing<BlinkAbility>(contents);
             AddIfMissing<RecallAbility>(contents);

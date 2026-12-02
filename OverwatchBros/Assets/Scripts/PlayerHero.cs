@@ -19,6 +19,10 @@ public class PlayerHero : NetworkBehaviour
     // Necilitelny: neviditelny, nebo Max ve stinove forme (viditelny stin, ale bez jmenovky, kolize a zraneni).
     public bool IsUntargetable => isHidden.Value || (max != null && max.ShadowFormActive);
 
+    public float SmokeVisibility => smokeCapsule != null && smokeCapsule.isActiveAndEnabled ? smokeCapsule.Visibility : 1f;
+    public float FootstepScale(bool crouch) =>
+        smokeCapsule != null && smokeCapsule.isActiveAndEnabled ? (crouch ? 0f : 0.2f * smokeCapsule.FootstepVolume) : 1f;
+
     // Nasazeny prsten (MatchManagerRing): nepratele ho nevidi - model, zbran ani jmenovku (spoluhraci ano).
     // Da se trefit naslepo a jsou slyset kroky; prsten sklouzne, jakmile nekoho zrani.
     public bool RingInvisible => IsSpawned && MatchManager.Instance != null && MatchManager.Instance.WearsRing(NetworkObjectId);
@@ -297,7 +301,7 @@ public class PlayerHero : NetworkBehaviour
     BioticGrenadeAbility bioGrenade;
     NanoBoostAbility nano;
     GrappleAbility grapple;
-    KickAbility kick;
+    SmokeCapsuleAbility smokeCapsule;
     InfraAbility infra;
     BlinkAbility blink;
     RecallAbility recall;
@@ -332,7 +336,7 @@ public class PlayerHero : NetworkBehaviour
         bioGrenade = GetComponent<BioticGrenadeAbility>();
         nano = GetComponent<NanoBoostAbility>();
         grapple = GetComponent<GrappleAbility>();
-        kick = GetComponent<KickAbility>();
+        smokeCapsule = GetComponent<SmokeCapsuleAbility>();
         infra = GetComponent<InfraAbility>();
         blink = GetComponent<BlinkAbility>();
         recall = GetComponent<RecallAbility>();
@@ -790,10 +794,10 @@ public class PlayerHero : NetworkBehaviour
             grapple.enabled = hasGrapple;
         }
 
-        if (kick != null)
+        if (smokeCapsule != null)
         {
-            kick.Configure(definition.altAbility);
-            kick.enabled = definition.altAbilityKind == AbilityKind.Kick && definition.altAbility != null;
+            smokeCapsule.Configure(definition.altAbility, visual);
+            smokeCapsule.enabled = definition.altAbilityKind == AbilityKind.SmokeCapsule && definition.altAbility != null;
         }
 
         if (infra != null)
@@ -866,6 +870,7 @@ public class PlayerHero : NetworkBehaviour
         var controller = GetComponent<FirstPersonController>();
         if (controller != null)
         {
+            controller.GrappleAirControl = hasGrapple;
             controller.ShiftReserved = hasMaxReap || hasRush || hasGroundSlam || hasMine || dashOnShift || hasSleepDart || hasGrapple || hasBlink || hasBard || hasSindelLeap;
             controller.DoubleJump = definition.doubleJump;
             controller.HeroSpeedScale = Mathf.Max(0.5f, definition.moveSpeed);
@@ -972,8 +977,8 @@ public class PlayerHero : NetworkBehaviour
             slots.Add(new AbilitySlot { key = "SHIFT", ability = Hero.secondaryAbility, remaining = blink.CooldownRemaining, active = false, charge = -1f, count = blink.Charges,
                 recharge = blink.Charges > 0 ? blink.RechargeRemaining : 0f });
 
-        if (Hero.altAbilityKind == AbilityKind.Kick && kick != null && Hero.altAbility != null)
-            slots.Add(new AbilitySlot { key = "E", ability = Hero.altAbility, remaining = kick.CooldownRemaining, active = false, charge = -1f });
+        if (Hero.altAbilityKind == AbilityKind.SmokeCapsule && smokeCapsule != null && Hero.altAbility != null)
+            slots.Add(new AbilitySlot { key = "E", ability = Hero.altAbility, remaining = smokeCapsule.CooldownRemaining, active = false, charge = -1f });
 
         if (Hero.secondaryAbilityKind == AbilityKind.Grapple && grapple != null && Hero.secondaryAbility != null)
             slots.Add(new AbilitySlot { key = "SHIFT", ability = Hero.secondaryAbility, remaining = grapple.CooldownRemaining, active = false, charge = -1f });

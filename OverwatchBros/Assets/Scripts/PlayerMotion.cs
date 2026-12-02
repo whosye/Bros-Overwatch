@@ -41,6 +41,19 @@ public static class PlayerMotion
         return velocity;
     }
 
+    // Steer only the player's horizontal motion. Gravity and external knockback are integrated separately.
+    public static Vector3 AirStrafe(Vector3 velocity, Vector3 input, float walkSpeed, float dt)
+    {
+        float strength = Mathf.Clamp01(input.magnitude);
+        if (strength < 0.001f || dt <= 0f) return velocity;
+        float speed = velocity.magnitude;
+        float angle = Vector3.SignedAngle(velocity, input, Vector3.up);
+        float turn = Mathf.Clamp(angle, -150f * strength * dt, 150f * strength * dt);
+        Vector3 heading = speed > 0.01f ? Quaternion.AngleAxis(turn, Vector3.up) * velocity.normalized : input.normalized;
+        // A running jump accelerates to walking speed. A faster slingshot keeps its launch speed.
+        return heading * Mathf.Max(speed, Mathf.MoveTowards(speed, walkSpeed * strength, 32f * dt));
+    }
+
     public static Vector3 AfterCollision(Vector3 requested,Vector3 travelled,float dt) => dt > 0f
         ? Vector3.ClampMagnitude(new Vector3(travelled.x,0,travelled.z) / dt,requested.magnitude) : Vector3.zero;
 }

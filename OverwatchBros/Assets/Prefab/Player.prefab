@@ -920,7 +920,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6493d630670688f42a0ca0be2b919cdd, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::KickAbility
+  m_EditorClassIdentifier: Assembly-CSharp::SmokeCapsuleAbility
   ShowTopMostFoldoutHeaderGroup: 1
   ability: {fileID: 0}
 --- !u!114 &7161076528736106155

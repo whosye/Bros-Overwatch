@@ -20,7 +20,7 @@ public enum AbilityKind
     BioticGrenade, // Anna: biotický granat - leci spoluhrace, zrani a blokuje leceni nepratel (E)
     NanoBoost,  // Anna: posileni spoluhrace (Q)
     Grapple,    // Sniper: hak, kterym se pritahne na misto (Shift)
-    Kick,       // Sniper: odkopnuti na blizko (E)
+    SmokeCapsule, // Kondulic: kourove maskovani (E)
     Infra,      // Sniper: infravize - odhali vsechny nepratele (Q)
     Blink,      // Flanker: kratke premisteni, 3 nabiti (Shift)
     Recall,     // Flanker: navrat v case (E)

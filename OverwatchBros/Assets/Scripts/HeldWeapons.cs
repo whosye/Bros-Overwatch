@@ -1698,7 +1698,7 @@ public partial class HeldWeapons : MonoBehaviour
                 {
                     // odstrelovacka: prava ruka na spousti / na zaveru, leva na predpazbi / na zasobniku
                     fpArms.Solve(true, hand.sniper.TriggerHand(SniperCycle), hand.holder, root.transform, false, true);
-                    fpArms.Solve(false, hand.sniper.SupportHand(SniperReload), hand.holder, root.transform, true);
+                    fpArms.Solve(false, GestureGrip(hand.sniper.SupportHand(SniperReload), root.transform), hand.holder, root.transform, true);
                 }
                 else
                 {

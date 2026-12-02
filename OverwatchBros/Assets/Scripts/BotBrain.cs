@@ -983,7 +983,7 @@ public partial class BotBrain : MonoBehaviour
 
             float distance = Vector3.Distance(transform.position, other.transform.position);
             // nasazeny prsten: bot ho vidi, jen kdyz stoji skoro u nej
-            bool ringHidden = other.RingInvisible && distance > 2.5f;
+            bool ringHidden = (other.RingInvisible && distance > 2.5f) || other.SmokeVisibility < 0.35f;
             if (ringHidden && other != target) continue;
             bool visible = distance <= viewDistance && CanSee(eye, other) && !ringHidden;
             // bot vidi jen pred sebe (zorne pole ~140 st.) a nevi, kde jsou nepratele, ktere nevidi

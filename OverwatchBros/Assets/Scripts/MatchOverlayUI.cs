@@ -209,7 +209,7 @@ public class MatchOverlayUI
                 // Nepritel odhaleny pruzkumnym sipem je videt vzdy.
                 // Nasazeny prsten ("svet stinu"): nositel vidi nepratele do 80 m i pres zdi.
                 bool ringSight = MatchManager.LocalWearsRing && distance <= 80f;
-                if (!ally && !player.revealed.Value && !ringSight && (distance > 60f || !Visible(camera.transform.position, player, local))) continue;
+                if (!ally && !player.revealed.Value && !ringSight && (player.SmokeVisibility < 1f || distance > 60f || !Visible(camera.transform.position, player, local))) continue;
 
                 if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(plateRoot, screen, null, out Vector2 point)) continue;
 
