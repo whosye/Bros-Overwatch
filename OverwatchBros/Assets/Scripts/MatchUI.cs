@@ -160,6 +160,9 @@ public class MatchUI : MonoBehaviour
 
         // Prehravac "play of the game" (vlastni platno nad vsim ostatnim).
         gameObject.AddComponent<PotgUI>();
+
+        // Uvodni intro po logu Unity (jen pri spusteni hry; nad menu, na konci se v nej promeni).
+        GameIntroUI.Create(root, menu);
     }
 
     void BuildEndPanel(Transform root)
@@ -383,8 +386,7 @@ public class MatchUI : MonoBehaviour
             if (playing && MatchManager.LocalHasRing)
                 CaptureUI.Announce(worn ? "Nasadil sis Prsten" : "Sundal sis Prsten", PickupSpot.KindColor(PickupKind.Ring), 2.2f);
         }
-        var frame = ReplayPlayer.Active && !ReplayPlayer.IsKillcam ? ReplayPlayer.Frame : null;
-        bool replayWorn = frame != null && frame.ringWorn && frame.health > 0f;
+        bool replayWorn = ReplayPlayer.Active && ReplayPlayer.PovRingWorn;   // (POTG z HUDu, killcam ze snimku vraha)
         var c = ringVeil.color;
         c.a = Mathf.MoveTowards(c.a, worn || replayWorn ? 0.32f : 0f, Time.unscaledDeltaTime * 0.8f);
         ringVeil.color = c;
@@ -432,6 +434,19 @@ public class MatchUI : MonoBehaviour
     // nebo kdyz ma Pova v sekyrkach hnev (Odveta).
     void UpdateBlockBar(PlayerHero localHero, bool playing)
     {
+        // POTG: pruhy hrace, z jehoz pohledu se prehrava (killcam - vrah - je nema v zaznamu)
+        if (ReplayPlayer.Active)
+        {
+            var f = !ReplayPlayer.IsKillcam ? ReplayPlayer.Frame : null;
+            bool recorded = f != null && f.hasBlock && f.health > 0f;
+            blockBars.Tick(new BlockRageBarsUI.State
+            {
+                show = recorded, blocking = recorded && f.blocking, hasCounter = recorded && f.hasCounter,
+                counterReady = recorded && f.counterReady, fraction = recorded ? f.blockFraction / 255f : 1f,
+                rage = recorded ? f.rage / 255f : 0f, counterCooldown = recorded ? f.counterCooldown : 0f,
+            });
+            return;
+        }
         var block = playing && localHero != null ? localHero.GetComponent<BlockAbility>() : null;
         bool show = block != null && block.enabled && block.ability != null;
         blockBars.Tick(block, show);

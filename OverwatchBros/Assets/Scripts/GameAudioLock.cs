@@ -46,6 +46,7 @@ public static class GameAudioLock
     }
 
     static bool IsMenuAudio(AudioSource source) =>
+        source.GetComponentInParent<GameIntroUI>() != null ||   // uvodni intro (zvuk vystrelu)
         source.GetComponentInParent<MenuMusic>() != null ||
         source.GetComponentInParent<MenuMusicDsp>() != null ||
         source.GetComponentInParent<AdaptiveMusic>() != null;

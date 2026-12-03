@@ -190,11 +190,30 @@ public class ReplayCapture : MonoBehaviour
             if (mover != null && mover.IsSpawned && mover.scoped.Value) flags |= ReplayPlayerSnap.Scoped;
             var visor = p.GetComponent<VisorAbility>();
             // Max: stinova forma a schovani v obeti (killcam a POTG je musi ukazat jako ve hre)
-            byte state = 0;
+            ushort state = 0;
             var max = p.GetComponent<MaxAbility>();
             if (max != null && max.IsSpawned && max.ShadowFormActive) state |= ReplayPlayerSnap.StateShadow;
             if (p.IsHidden) state |= ReplayPlayerSnap.StateHidden;
-            if (p.NetworkObjectId == MatchManager.RampageHolderId) state |= ReplayPlayerSnap.StateRampage;
+            if (p.NetworkObjectId == MatchManager.RampageHolderId)
+            {
+                state |= ReplayPlayerSnap.StateRampage;
+                if (MatchManager.RampageGolden) state |= ReplayPlayerSnap.StateRampageGold;
+            }
+            // Mosinova aura (noty a svetlo), nasazeny Prsten, Povin hnev v sekyrkach
+            var bard = p.GetComponent<BardAbility>();
+            if (bard != null && bard.AuraVisible)
+            {
+                state |= ReplayPlayerSnap.StateBardAura;
+                if (bard.SpeedMode) state |= ReplayPlayerSnap.StateBardSpeed;
+                if (bard.Amped) state |= ReplayPlayerSnap.StateBardAmped;
+            }
+            if (p.RingInvisible) state |= ReplayPlayerSnap.StateRing;
+            byte rage = 0;
+            if (block != null && block.HasCounter && block.IsSpawned)
+            {
+                rage = (byte)Mathf.RoundToInt(Mathf.Clamp01(block.Rage / BlockAbility.MaxRage) * 255f);
+                if (block.CounterReady) state |= ReplayPlayerSnap.StateRageReady;
+            }
 
             list.Add(new ReplayPlayerSnap
             {
@@ -208,6 +227,7 @@ public class ReplayCapture : MonoBehaviour
                 health = h != null ? h.currentHealth.Value : 0f,
                 maxHealth = h != null ? h.maxHealth : 100f,
                 charge = (byte)Mathf.RoundToInt(Mathf.Clamp01(bow != null ? bow.ChargeFraction : 0f) * 255f),
+                rage = rage,
                 slivovice = (byte)Mathf.Clamp(Mathf.CeilToInt(p.SlivoviceRemaining * 10f), 0, 255),
                 visor = visor != null && visor.enabled && visor.IsSpawned && (visor.IsScanning || (visor.IsOwner && visor.IsActive)),
                 holyAim = preaching && ezekiel.AimValid,
@@ -259,10 +279,23 @@ public class ReplayCapture : MonoBehaviour
         frame.ringWorn = spawnedMatch && match.WearsRing(hero.NetworkObjectId);
         frame.gollumChasing = frame.ringCarried && match.gollumActive.Value;
         frame.matchPoint = match != null && match.IsSpawned && match.IsAttackMode && !match.IsLobby ? (sbyte)match.pointIndex.Value : (sbyte)-1;
-        frame.buffFastCooldown = Mathf.Max(0f, AbilityDefinition.FastCooldownUntil - Time.time);
-        frame.buffInvulnerable = Mathf.Max(hero.SlivoviceRemaining, PickupBuffs.InvulnerableUntil - Time.time);
-        frame.buffTramal = Mathf.Max(0f, PickupBuffs.TramalUntil - Time.time);
-        frame.buffRampage = Mathf.Max(0f, MatchManager.LocalRampageUntil - Time.time);
+        frame.buffs = BuffUI.CaptureLive();
+        frame.hasBlock = block != null && block.enabled && block.ability != null;
+        if (frame.hasBlock)
+        {
+            frame.blockFraction = (byte)Mathf.RoundToInt(block.Fraction * 255f);
+            frame.hasCounter = block.HasCounter;
+            frame.rage = (byte)Mathf.RoundToInt(Mathf.Clamp01(block.Rage / BlockAbility.MaxRage) * 255f);
+            frame.counterReady = block.CounterReady;
+            frame.counterCooldown = block.CounterCooldownRemaining;
+        }
+        frame.boilerHeating = spawnedMatch && match.BoilerHeating;
+        if (spawnedMatch && match.TractorRunning && !match.tractorDestroyed.Value)
+        {
+            frame.tractorHealth = Mathf.Max(0f, match.tractorHealth.Value);
+            frame.tractorDriver = (int)match.tractorDriver.Value;
+            frame.tractorPassenger = match.tractorPassenger.Value == ulong.MaxValue ? -1 : (int)match.tractorPassenger.Value;
+        }
         if (match != null && match.IsSpawned && match.IsPushMode && !match.IsLobby && PushRobot.DisplayRobot >= 0f)
         {
             frame.pushRobot = PushRobot.DisplayRobot;
@@ -531,7 +564,8 @@ public class ReplayCapture : MonoBehaviour
         {
             // hlaska, ktera zacala kousek pred klipem, v nem jeste zni - vzit ji taky (prehraje se od spravneho mista)
             float lead = e.type == ReplayEventType.Voice ? VoiceLead
-                : e.type == ReplayEventType.SniperTracer ? SniperShotTrail.Lifetime : 0.05f;
+                : e.type == ReplayEventType.SniperTracer ? SniperShotTrail.Lifetime
+                : e.type == ReplayEventType.Storm ? e.f1 + StormVisual.FadeOut : 0.05f;
             float earliest = start - lead;
             if (e.time < earliest || e.time > end) continue;
             clip.events.Add(new ReplayEvent
@@ -556,7 +590,10 @@ public class ReplayCapture : MonoBehaviour
             hudHero = f.hudHero, hudTeam = f.hudTeam, health = f.health, maxHealth = f.maxHealth, slots = f.slots,
             ammo = f.ammo, maxAmmo = f.maxAmmo, reloading = f.reloading, locked = f.locked, lockPoint = f.lockPoint,
             ringCarried = f.ringCarried, ringWorn = f.ringWorn, gollumChasing = f.gollumChasing,
-            pickupMask = f.pickupMask, matchPoint = f.matchPoint, buffFastCooldown = f.buffFastCooldown, buffInvulnerable = f.buffInvulnerable, buffTramal = f.buffTramal, buffRampage = f.buffRampage,
+            pickupMask = f.pickupMask, matchPoint = f.matchPoint, buffs = f.buffs,
+            hasBlock = f.hasBlock, hasCounter = f.hasCounter, counterReady = f.counterReady, blockFraction = f.blockFraction, rage = f.rage,
+            counterCooldown = f.counterCooldown, boilerHeating = f.boilerHeating,
+            tractorHealth = f.tractorHealth, tractorDriver = f.tractorDriver, tractorPassenger = f.tractorPassenger,
             pushRobot = f.pushRobot, pushCar0 = f.pushCar0, pushCar1 = f.pushCar1, pushRate = f.pushRate, pushOwner = f.pushOwner, pushState = f.pushState, pushSwapped = f.pushSwapped,
             objects = f.objects,
         };
@@ -664,6 +701,14 @@ public static class ReplayLog
     public static void HudSleep(float seconds) { if (Recording) Add(new ReplayEvent { type = ReplayEventType.HudSleep, f0 = seconds }); }
     public static void HudTint(Color c, float seconds) { if (Recording) Add(new ReplayEvent { type = ReplayEventType.HudTint, color = c, f0 = seconds }); }
     public static void HudEnd() { if (Recording) Add(new ReplayEvent { type = ReplayEventType.HudEnd }); }
+    public static void HudTrap(string caught) { if (Recording) Add(new ReplayEvent { type = ReplayEventType.HudTrap, name = caught ?? "" }); }
+    public static void SmokePuff(Vector3 p) { if (Recording) Add(new ReplayEvent { type = ReplayEventType.SmokePuff, p0 = p }); }
+    public static void Storm(Component player, int hero, Vector3 origin, Vector3 direction, float speed, float seconds, float radius, Color color)
+    {
+        if (Recording)
+            Add(new ReplayEvent { type = ReplayEventType.Storm, player = PlayerOf(player), id = hero, p0 = origin, p1 = direction,
+                f0 = speed, f1 = seconds, f2 = radius, color = color });
+    }
     // Napis na stredu obrazovky (jak ho videl hrac 'player'); 'headline' = velky s podtitulkem.
     public static void Announce(ulong player, string title, string subtitle, Color color, float seconds, bool headline)
     {

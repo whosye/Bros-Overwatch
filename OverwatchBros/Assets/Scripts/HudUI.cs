@@ -133,6 +133,7 @@ public class HudUI
 
     public static void NotifyTrap(string caught)
     {
+        if (!ReplayPlayer.Active) ReplayLog.HudTrap(caught);   // (POTG z pohledu Honzy)
         trapTime = Time.unscaledTime;
         trapName = caught ?? "";
     }
@@ -197,6 +198,7 @@ public class HudUI
         d.shield = 0f;
         d.slots.Clear();
         UpdateHealth(d);
+        UpdateRolba();        // (vrah ridi rolbu / veze se na ni)
         UpdateAbilities(d);   // (prazdne - schovaji se)
         ammoText.text = "";
         if (chargeBar.activeSelf) chargeBar.SetActive(false);
@@ -546,7 +548,7 @@ public class HudUI
         }
 
         float sinceTrap = Time.unscaledTime - trapTime;
-        bool showTrap = trapBadge != null && sinceTrap >= 0f && sinceTrap < TrapDuration && !ReplayPlayer.Active;
+        bool showTrap = trapBadge != null && sinceTrap >= 0f && sinceTrap < TrapDuration && !ReplayPlayer.IsKillcam;
         if (trapBadge != null && trapBadge.gameObject.activeSelf != showTrap)
             trapBadge.gameObject.SetActive(showTrap);
         if (showTrap)
@@ -803,19 +805,33 @@ public class HudUI
         }
     }
 
-    // Zivoty rolby: jen kdyz ji mistni hrac ridi nebo na ni jede.
+    // Zivoty rolby: jen kdyz ji mistni hrac ridi nebo na ni jede. POTG / killcam: hrac, z jehoz pohledu se prehrava
+    // (zivoty, ridic a spolujezdec ze zaznamu).
     void UpdateRolba()
     {
-        var match = MatchManager.Instance;
-        var network = NetworkManager.Singleton;
-        var local = network != null && network.LocalClient != null ? network.LocalClient.PlayerObject : null;
-        bool show = match != null && match.IsSpawned && local != null && match.TractorRunning && !match.tractorDestroyed.Value
-            && (match.IsDriving(local.NetworkObjectId) || match.IsRiding(local.NetworkObjectId)) && !ReplayPlayer.Active;
+        bool show;
+        float current;
+        if (ReplayPlayer.Active)
+        {
+            var f = ReplayPlayer.Frame;
+            int pov = ReplayPlayer.PovId;
+            show = f != null && f.tractorHealth >= 0f && pov >= 0 && (f.tractorDriver == pov || f.tractorPassenger == pov);
+            current = show ? f.tractorHealth : 0f;
+        }
+        else
+        {
+            var match = MatchManager.Instance;
+            var network = NetworkManager.Singleton;
+            var local = network != null && network.LocalClient != null ? network.LocalClient.PlayerObject : null;
+            show = match != null && match.IsSpawned && local != null && match.TractorRunning && !match.tractorDestroyed.Value
+                && (match.IsDriving(local.NetworkObjectId) || match.IsRiding(local.NetworkObjectId));
+            current = show ? match.tractorHealth.Value : 0f;
+        }
         if (rolbaPanel.activeSelf != show) rolbaPanel.SetActive(show);
         if (!show) return;
 
         float max = MatchManager.TractorMaxHealth;
-        float current = Mathf.Clamp(match.tractorHealth.Value, 0f, max);
+        current = Mathf.Clamp(current, 0f, max);
         float fraction = current / max;
         rolbaText.text = $"{Mathf.CeilToInt(current)}<size=45%> / {max:0}</size>";
         rolbaText.color = fraction < 0.3f ? LowColor : Color.white;

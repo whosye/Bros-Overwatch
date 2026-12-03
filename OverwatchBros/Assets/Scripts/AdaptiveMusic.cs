@@ -120,7 +120,7 @@ public sealed class AdaptiveMusic : MonoBehaviour
 
         if (PotgUI.IsShowing)
             stateCue = "potg";
-        else if (PotgIntro.Active || network != null && network.IsListening && !network.IsClient)
+        else if (PotgIntro.Active || GameIntroUI.HoldsMusic || network != null && network.IsListening && !network.IsClient)
             stateCue = null;
         else if (!inMatch)
         {

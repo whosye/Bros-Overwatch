@@ -61,17 +61,33 @@ public class BlockRageBarsUI
         root.SetActive(false);
     }
 
+    // Stav pruhu: zivy (BlockAbility) nebo ze zaznamu (POTG - ReplayFrame).
+    public struct State
+    {
+        public bool show, blocking, hasCounter, counterReady;
+        public float fraction, rage, counterCooldown;   // rage 0-1
+
+        public static State From(BlockAbility block, bool show) => block == null ? default : new State
+        {
+            show = show, blocking = block.IsBlocking, hasCounter = block.HasCounter, counterReady = block.CounterReady,
+            fraction = block.Fraction, rage = Mathf.Clamp01(block.Rage / BlockAbility.MaxRage), counterCooldown = block.CounterCooldownRemaining,
+        };
+    }
+
     // Kazdy snimek (MatchUI).
-    public void Tick(BlockAbility block, bool show)
+    public void Tick(BlockAbility block, bool show) => Tick(State.From(block, show));
+
+    public void Tick(State block)
     {
         if (root == null) return;
-        bool hasCounter = show && block != null && block.HasCounter;
-        float fraction = block != null ? block.Fraction : 1f;
-        float rage = hasCounter ? Mathf.Clamp01(block.Rage / BlockAbility.MaxRage) : 0f;
-        bool visible = show && block != null && (block.IsBlocking || fraction < 0.999f || rage > 0.005f);
+        bool show = block.show;
+        bool hasCounter = show && block.hasCounter;
+        float fraction = show || block.fraction > 0f ? block.fraction : 1f;   // (bez dat = plny)
+        float rage = hasCounter ? Mathf.Clamp01(block.rage) : 0f;
+        bool visible = show && (block.blocking || fraction < 0.999f || rage > 0.005f);
         appear = Mathf.MoveTowards(appear, visible ? 1f : 0f, Time.unscaledDeltaTime * (visible ? 10f : 4f));
         if (root.activeSelf != appear > 0.001f) root.SetActive(appear > 0.001f);
-        if (appear <= 0.001f || block == null) { lastFraction = trail = fraction; return; }
+        if (appear <= 0.001f || !show) { lastFraction = trail = fraction; return; }
         fade.alpha = appear;
         float t = Time.unscaledTime;
 
@@ -86,7 +102,7 @@ public class BlockRageBarsUI
         lastFraction = fraction;
         SetFill(blockFill, fraction);
         SetFill(blockTrail, trail);
-        bool blocking = block.IsBlocking;
+        bool blocking = block.blocking;
         bool low = fraction < 0.3f;
         float blink = low ? 0.55f + 0.45f * Mathf.Sin(t * 12f) : 1f;
         var blockColor = low ? BlockLow : blocking ? BlockActive : BlockColor;
@@ -101,8 +117,8 @@ public class BlockRageBarsUI
         SetFill(rageFill, rage);
         float minimum = BlockAbility.MinRage / BlockAbility.MaxRage;
         rageTick.rectTransform.anchoredPosition = new Vector2(BarX + BarWidth * minimum - 1f, 0f);
-        float cooldown = block.CounterCooldownRemaining;
-        bool ready = block.CounterReady;
+        float cooldown = block.counterCooldown;
+        bool ready = block.counterReady;
         bool full = rage >= 0.98f;
         float pulse = 0.5f + 0.5f * Mathf.Sin(t * (full ? 11f : 6f));
         if (cooldown > 0.05f)

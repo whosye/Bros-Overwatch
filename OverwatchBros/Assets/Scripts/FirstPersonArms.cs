@@ -236,6 +236,7 @@ public class FirstPersonArms
 
         animator.runtimeAnimatorController = null;
         animator.Rebind();
+        RestoreDefaultPose(rig, characterPrefab);
 
         var result = new FirstPersonArms { rig = rig, prefab = characterPrefab };
         result.arms[0] = BuildArm(animator, true);
@@ -275,6 +276,24 @@ public class FirstPersonArms
 
         animator.enabled = false;
         return result;
+    }
+
+    // Vsechny kosti kopie zpet do vychozi pozy modelu (jako hned po Instantiate). Kopii z InstantiateAsync (priprava
+    // dopredu) mohl Animator pred Setup uz animovat (poza s puskou): z ni se pak bralo vychozi natoceni pazi a IK, ktere
+    // otaci jen smer kosti (ne jejich zkrut), nechalo predlokti a zapesti zkroucene - ruce v killcamu / POTG.
+    static void RestoreDefaultPose(GameObject rig, GameObject prefab)
+    {
+        if (prefab == null) return;
+        var source = prefab.GetComponentsInChildren<Transform>(true);
+        var target = rig.GetComponentsInChildren<Transform>(true);
+        if (source.Length != target.Length) return;
+        for (int i = 1; i < source.Length; i++)   // (koren ne - polohu rukou nastavuje Setup)
+        {
+            if (source[i].name != target[i].name) continue;
+            target[i].localPosition = source[i].localPosition;
+            target[i].localRotation = source[i].localRotation;
+            target[i].localScale = source[i].localScale;
+        }
     }
 
     public static Arm BuildArm(Animator animator, bool right)

@@ -211,7 +211,11 @@ public class StormAbility : NetworkBehaviour
         go.transform.position = origin;
         var hero = GetComponent<PlayerHero>();
         var model = hero != null && hero.Hero != null ? hero.Hero.characterPrefab : null;
-        go.AddComponent<StormVisual>().Init(direction, speed, seconds, radius, TeamStormColor(), model);
+        var color = TeamStormColor();
+        go.AddComponent<StormVisual>().Init(direction, speed, seconds, radius, color, model);
+        // do zaznamu jako udalost (cela smrst i se stopou castic a hlavou) - obecny zaznam objektu ji vynecha
+        go.AddComponent<ReplayIgnore>();
+        ReplayLog.Storm(this, hero != null ? hero.heroId.Value : -1, origin, direction, speed, seconds, radius, color);
         ProceduralSfx.PlayForActor(this, ProceduralSfx.LeapStart, origin, 1f);
     }
 }
@@ -220,8 +224,25 @@ public class StormAbility : NetworkBehaviour
 // ktere se toci proti sobe, a za nim stopa castic. Pohybuje se stejne jako serverova smrst a prochazi zdmi.
 public class StormVisual : MonoBehaviour
 {
+    public const float FadeOut = 1.2f;   // po dolete jeste dohasina stopa castic
+
     Vector3 direction;
     float speed, seconds, age;
+    bool fromReplay;   // smrst ze zaznamu - po konci prehravani zmizi
+
+    // Smrst ze zaznamu (POTG / killcam) - stejna jako ve hre; elapsed = jak dlouho uz letela (vyletela pred zacatkem klipu).
+    public static void SpawnReplay(Vector3 origin, Vector3 direction, float speed, float seconds, float radius, Color color,
+        GameObject headModel, float elapsed)
+    {
+        if (elapsed >= seconds + FadeOut) return;
+        var go = new GameObject("Storm");
+        go.AddComponent<ReplayIgnore>();
+        go.transform.position = origin + direction * speed * Mathf.Min(elapsed, seconds + FadeOut);
+        var visual = go.AddComponent<StormVisual>();
+        visual.Init(direction, speed, seconds, radius, color, headModel);
+        visual.age = elapsed;
+        visual.fromReplay = true;
+    }
     Transform body;
     readonly Transform[] rings = new Transform[5];
     ParticleSystem trail;
@@ -394,6 +415,7 @@ public class StormVisual : MonoBehaviour
     void Update()
     {
         using var perfScope = PerfMarkers.Abilities.Auto();
+        if (fromReplay && !ReplayPlayer.Active) { Destroy(gameObject); return; }
         age += Time.deltaTime;
         transform.position += direction * speed * Time.deltaTime;
 
@@ -413,7 +435,7 @@ public class StormVisual : MonoBehaviour
             glow.enabled = false;
         }
 
-        if (age >= seconds + 1.2f)
+        if (age >= seconds + FadeOut)
             Destroy(gameObject);
     }
 }

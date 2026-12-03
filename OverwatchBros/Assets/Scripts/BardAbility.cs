@@ -62,6 +62,8 @@ public class BardAbility : NetworkBehaviour
     public float WaveRemaining => Mathf.Max(0f, nextWave - Time.time);
     public float UltRemaining => UltUsesCharge ? 0f : Mathf.Max(0f, nextUlt - Time.time);
     public bool SpeedMode => speedMode.Value;
+    // Noty a svetlo aury jsou videt (zivy Mosino s aurou) - zaznam pro POTG / killcam.
+    public bool AuraVisible => isActiveAndEnabled && IsSpawned && crossfade != null && health != null && health.currentHealth.Value > 0f;
     public bool Amped => amped.Value;
 
     public void Configure(AbilityDefinition shift, AbilityDefinition e, AbilityDefinition q, AbilityDefinition rmb)
@@ -833,32 +835,38 @@ public class BardAbility : NetworkBehaviour
     void UpdateVisual()
     {
         bool show = health != null && health.currentHealth.Value > 0f && crossfade != null;
+        if (show && notes == null) CreateAuraVisual(transform, out notes, out glow);
+        if (notes != null) ApplyAuraVisual(notes, glow, show, speedMode.Value, amped.Value);
+    }
+
+    // Noty a svetlo aury (i pro Mosina v zaznamu - ReplayPlayer).
+    public static void ApplyAuraVisual(ParticleSystem notes, Light glow, bool show, bool speed, bool amp)
+    {
+        if (notes == null || glow == null) return;
         if (!show)
         {
-            if (notes != null && notes.isEmitting) notes.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-            if (glow != null) glow.enabled = false;
+            if (notes.isEmitting) notes.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            glow.enabled = false;
             return;
         }
 
-        if (notes == null) BuildVisual();
-
-        var color = speedMode.Value ? SpeedColor : HealColor;
+        var color = speed ? SpeedColor : HealColor;
         var main = notes.main;
         main.startColor = new ParticleSystem.MinMaxGradient(color, Color.white);
         var emission = notes.emission;
-        emission.rateOverTime = amped.Value ? 40f : 12f;
+        emission.rateOverTime = amp ? 40f : 12f;
         if (!notes.isEmitting) notes.Play();
 
         glow.enabled = true;
         glow.color = color;
-        glow.intensity = (amped.Value ? 3.5f : 1.4f) + Mathf.Sin(Time.time * 8f) * 0.4f;
-        glow.range = amped.Value ? 6f : 4f;
+        glow.intensity = (amp ? 3.5f : 1.4f) + Mathf.Sin(Time.time * 8f) * 0.4f;
+        glow.range = amp ? 6f : 4f;
     }
 
-    void BuildVisual()
+    public static void CreateAuraVisual(Transform parent, out ParticleSystem notes, out Light glow)
     {
         var go = new GameObject("FX_BardAura");
-        go.transform.SetParent(transform, false);
+        go.transform.SetParent(parent, false);
         go.transform.localPosition = new Vector3(0f, 0.2f, 0f);
 
         notes = go.AddComponent<ParticleSystem>();

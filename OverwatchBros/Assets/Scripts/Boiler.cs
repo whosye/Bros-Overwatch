@@ -117,10 +117,12 @@ public class Boiler : MonoBehaviour
         var match = MatchManager.Instance;
         bool live = match != null && match.IsSpawned;
         bool heating = live && match.BoilerHeating;
+        // POTG / killcam: kotel a horko v patrech, jak byly v zaznamu (hrac, z jehoz pohledu se prehrava)
+        bool shown = ReplayPlayer.Active ? ReplayPlayer.BoilerHeating : heating;
 
         UpdateLocalPlayer(match, live, heating);
-        UpdateLook(heating);
-        UpdateVignette(live && heating && !match.IsLobby);
+        UpdateLook(shown);
+        UpdateVignette(ReplayPlayer.Active ? shown : live && heating && !match.IsLobby);
 
         if (heating && !wasHeating) OnStarted();
         wasHeating = heating;
@@ -204,12 +206,14 @@ public class Boiler : MonoBehaviour
     void UpdateVignette(bool heating)
     {
         bool inside = false;
-        if (heating)
+        if (heating && ReplayPlayer.Active)
+            inside = ReplayPlayer.PovFeet(out var feet) && InHeatZone(feet);
+        else if (heating)
         {
             var network = NetworkManager.Singleton;
             var local = network != null && network.LocalClient != null ? network.LocalClient.PlayerObject : null;
             var fpc = local != null ? local.GetComponent<FirstPersonController>() : null;
-            inside = fpc != null && !fpc.IsDead && InHeatZone(local.transform.position) && !ReplayPlayer.Active;
+            inside = fpc != null && !fpc.IsDead && InHeatZone(local.transform.position);
         }
         vignette = Mathf.MoveTowards(vignette, inside ? 1f : 0f, Time.deltaTime * (inside ? 2.5f : 1.2f));
         if (vignette <= 0.001f)

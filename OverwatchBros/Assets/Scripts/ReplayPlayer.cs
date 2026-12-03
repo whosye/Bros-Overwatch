@@ -31,20 +31,68 @@ public class ReplayPlayer : MonoBehaviour
         return f == null || index < 0 || index >= 64 || (f.pickupMask & (1UL << index)) != 0;
     }
 
-    // 0 = rychle cooldowny (Respin Joker), 1 = nesmrtelnost (dedova slivovice), 2 = Tramal, 3 = RAMPAGE
-    public static float BuffRemaining(int which)
+    // Buff HUDu ze zaznamu (index v BuffUI.Defs): POTG = buffy hrace, z jehoz pohledu se prehrava; killcam (vrah, jehoz
+    // buffy zaznam nema) = jen jeho nesmrtelnost z dedovy slivovice ze snimku postav.
+    public static bool Buff(int index, out float remaining, out int detail)
     {
+        remaining = 0f;
+        detail = 0;
         var f = Frame;
-        if (f != null && IsKillcam && which == 1)
+        if (f == null) return false;
+        if (IsKillcam)
         {
-            // killcam: nesmrtelnost vraha (dedova slivovice) ze snimku postav
+            if (index != BuffUI.SlivoviceIndex) return false;
             foreach (var p in f.players)
-                if (p.id == instance.clip.povId) return p.slivovice / 10f;
-            return 0f;
+                if (p.id == instance.clip.povId) remaining = p.slivovice / 10f;
+            return remaining > 0f;
         }
-        if (f == null || IsKillcam) return 0f;
-        return which == 0 ? f.buffFastCooldown : which == 1 ? f.buffInvulnerable : which == 2 ? f.buffTramal : f.buffRampage;
+        if (f.buffs == null) return false;
+        foreach (var b in f.buffs)
+            if (b.index == index)
+            {
+                remaining = b.remaining;
+                detail = b.detail;
+                return true;
+            }
+        return false;
     }
+
+    // Hrac, z jehoz pohledu se prehrava, ma nasazeny Prsten (zsedly zavoj): POTG z HUDu, killcam ze snimku vraha.
+    public static bool PovRingWorn
+    {
+        get
+        {
+            var f = Frame;
+            if (f == null || f.players == null) return false;
+            if (!IsKillcam) return f.ringWorn && f.health > 0f;
+            foreach (var p in f.players)
+                if (p.id == instance.clip.povId)
+                    return (p.state & ReplayPlayerSnap.StateRing) != 0 && (p.flags & ReplayPlayerSnap.Alive) != 0;
+            return false;
+        }
+    }
+
+    // Kde stoji (chodidla) hrac, z jehoz pohledu se prehrava - false, kdyz je mrtvy (napr. horko v patrech u kotle).
+    public static bool PovFeet(out Vector3 feet)
+    {
+        feet = Vector3.zero;
+        var f = Frame;
+        if (f == null || f.players == null) return false;
+        foreach (var p in f.players)
+        {
+            if (p.id != instance.clip.povId) continue;
+            if ((p.flags & ReplayPlayerSnap.Alive) == 0) return false;
+            feet = instance.ghosts.TryGetValue(p.id, out var g) && g.go != null && g.go.activeSelf ? g.go.transform.position : p.position;
+            return true;
+        }
+        return false;
+    }
+
+    // Kotel v zaznamu topil.
+    public static bool BoilerHeating => Frame != null && Frame.boilerHeating;
+
+    // Id postavy hrace, z jehoz pohledu se prehrava (POTG = kdo akci predvedl, killcam = vrah); -1 = neprehrava se.
+    public static int PovId => Active && instance.clip != null ? instance.clip.povId : -1;
     public static Camera Camera => instance != null ? instance.view : null;
 
     // Hrac, z jehoz pohledu se prehrava (POTG v 1. osobe, killcam = vrah), ma nasazene Viktorovy bryle (VisorOverlay).
@@ -106,9 +154,11 @@ public class ReplayPlayer : MonoBehaviour
         plates.Clear();
         if (instance == null || instance.clip == null || instance.current == null) return;
 
+        int povTeam = PovTeam;
         foreach (var p in instance.current.players)
         {
             if (p.id == instance.clip.povId || (p.flags & ReplayPlayerSnap.Alive) == 0) continue;
+            if ((p.state & ReplayPlayerSnap.StateRing) != 0 && p.team != povTeam) continue;   // (nepritel s Prstenem)
             if (!instance.ghosts.TryGetValue(p.id, out var g) || g.go == null || !g.go.activeSelf) continue;
 
             plates.Add(new Plate
@@ -162,7 +212,10 @@ public class ReplayPlayer : MonoBehaviour
         public bool shadow;             // Max ve stinove forme
         public ParticleSystem shadowAura;
         public bool rampage;            // RAMPAGE - cervena aura
+        public bool rampageGold;        //   ... po splneni zlata
         public ParticleSystem rampageAura;
+        public ParticleSystem bardNotes;   // Mosinova aura (noty a svetlo)
+        public Light bardGlow;
         public Light holyLight;
         public GameObject holyCircle;
         public int session = -1;        // ve kterem prehravani byla postava naposledy pouzita
@@ -321,9 +374,13 @@ public class ReplayPlayer : MonoBehaviour
         if (g.shadowAura != null) g.shadowAura.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         g.rampage = false;
         if (g.rampageAura != null) g.rampageAura.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (g.bardNotes != null) g.bardNotes.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (g.bardGlow != null) g.bardGlow.enabled = false;
         if (g.held != null)
         {
             g.held.GhostUntargetable = false;
+            g.held.GhostRage = 0f;
+            g.held.GhostRageReady = false;
             g.held.ReleaseFirstPersonArms();   // (pred znicenim kamery prehravani)
         }
         if (g.holyLight != null) g.holyLight.enabled = false;
@@ -397,7 +454,9 @@ public class ReplayPlayer : MonoBehaviour
             g.visual.GhostDead = !alive;
             // Max schovany v obeti (ultimatka): neni videt (jako ve hre)
             bool hiddenInVictim = (p.state & ReplayPlayerSnap.StateHidden) != 0 && alive;
-            g.visual.GhostHidden = (pov && !povThird) || hiddenInVictim;
+            // nasazeny Prsten: nepratele hrace, z jehoz pohledu se prehrava, ho nevidi - model, zbran ani jmenovku (jako ve hre)
+            bool ringHidden = (p.state & ReplayPlayerSnap.StateRing) != 0 && alive && !pov && p.team != PovTeam;
+            g.visual.GhostHidden = (pov && !povThird) || hiddenInVictim || ringHidden;
             // Max ve stinove forme: pruhledny fialovy s fialovou aurou, bez zbrane (jako ve hre)
             bool shadow = (p.state & ReplayPlayerSnap.StateShadow) != 0 && alive;
             if (shadow != g.shadow)
@@ -415,16 +474,19 @@ public class ReplayPlayer : MonoBehaviour
                     else g.shadowAura.Stop(true, ParticleSystemStopBehavior.StopEmitting);
                 }
             }
-            g.held.GhostUntargetable = shadow || hiddenInVictim;
-            // RAMPAGE: cervena aura (ne kolem kamery, kdyz se prehrava z jeho oci)
+            g.held.GhostUntargetable = shadow || hiddenInVictim || ringHidden;
+            // RAMPAGE: cervena aura, po splneni zlata (ne kolem kamery, kdyz se prehrava z jeho oci)
             bool rampage = (p.state & ReplayPlayerSnap.StateRampage) != 0 && alive && !(pov && !povThird);
-            if (rampage != g.rampage)
+            bool rampageGold = rampage && (p.state & ReplayPlayerSnap.StateRampageGold) != 0;
+            if (rampage != g.rampage || (rampage && rampageGold != g.rampageGold))
             {
                 g.rampage = rampage;
-                if (rampage && g.rampageAura == null)
+                if (rampage && (g.rampageAura == null || rampageGold != g.rampageGold))
                 {
-                    g.rampageAura = Fx.CreateAura(g.go.transform, MatchManager.RampageColor);
+                    if (g.rampageAura != null) Destroy(g.rampageAura.gameObject);
+                    g.rampageAura = Fx.CreateAura(g.go.transform, rampageGold ? MatchManager.RampageGoldColor : MatchManager.RampageColor);
                     g.rampageAura.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+                    g.rampageGold = rampageGold;
                 }
                 if (g.rampageAura != null)
                 {
@@ -432,6 +494,17 @@ public class ReplayPlayer : MonoBehaviour
                     else g.rampageAura.Stop(true, ParticleSystemStopBehavior.StopEmitting);
                 }
             }
+            // Mosinova aura: noty a svetlo kolem nej (zelena leceni / zluta zrychleni, zesilena jasnejsi) - jako ve hre
+            bool bardAura = (p.state & ReplayPlayerSnap.StateBardAura) != 0 && alive;
+            if (bardAura && g.bardNotes == null)
+                BardAbility.CreateAuraVisual(g.go.transform, out g.bardNotes, out g.bardGlow);
+            if (g.bardNotes != null)
+                BardAbility.ApplyAuraVisual(g.bardNotes, g.bardGlow, bardAura, (p.state & ReplayPlayerSnap.StateBardSpeed) != 0,
+                    (p.state & ReplayPlayerSnap.StateBardAmped) != 0);
+            // Pova: hnev v sekyrkach (zare, plameny, pulzovani pri pripravene Odvete)
+            g.held.GhostRage = alive ? p.rage / 255f : 0f;
+            g.held.GhostRageReady = alive && (p.state & ReplayPlayerSnap.StateRageReady) != 0;
+
             g.visual.GhostFrenzy = (p.flags & ReplayPlayerSnap.Rushing) != 0;
             g.visual.GhostBlocking = (p.flags & ReplayPlayerSnap.Blocking) != 0;
 
@@ -821,11 +894,21 @@ public class ReplayPlayer : MonoBehaviour
             case ReplayEventType.Ultimate: if (g != null) { if (e.f0 > 0f) g.visual.PlayUltimate(e.f0); else g.visual.StopUltimate(); } break;
             case ReplayEventType.Ability: if (g != null) g.visual.PlayAbility((CharacterVisual.AbilityAnim)e.a, e.f0, e.f1, e.f2); break;
             case ReplayEventType.FirstPersonKick: if (view != null) FirstPersonKick.Play(view); break;
-            case ReplayEventType.HudHit: HudUI.NotifyHit(e.flag); break;
-            case ReplayEventType.HudFlash: HudUI.NotifyFlash(e.f0); break;
-            case ReplayEventType.HudSleep: HudUI.NotifySleep(e.f0); break;
-            case ReplayEventType.HudTint: HudUI.NotifyTint(e.color, e.f0); break;
+            // (HUD udalosti patri hraci, ktery nahraval - v killcamu je to obet, pohled je ale vraha)
+            case ReplayEventType.HudHit: if (killcamVictim < 0) HudUI.NotifyHit(e.flag); break;
+            case ReplayEventType.HudFlash: if (killcamVictim < 0) HudUI.NotifyFlash(e.f0); break;
+            case ReplayEventType.HudSleep: if (killcamVictim < 0) HudUI.NotifySleep(e.f0); break;
+            case ReplayEventType.HudTint: if (killcamVictim < 0) HudUI.NotifyTint(e.color, e.f0); break;
+            case ReplayEventType.HudTrap: if (killcamVictim < 0) HudUI.NotifyTrap(e.name); break;
             case ReplayEventType.HudEnd: HudUI.EndOverlay(); break;
+            case ReplayEventType.SmokePuff: SmokeCapsuleAbility.Puff(e.p0); break;
+            case ReplayEventType.Storm:
+            {
+                var stormHero = HeroRegistry.Get(e.id);
+                StormVisual.SpawnReplay(e.p0, e.p1, e.f0, e.f1, e.f2, e.color, stormHero != null ? stormHero.characterPrefab : null,
+                    Mathf.Max(0f, time - e.time));
+                break;
+            }
             case ReplayEventType.Announce:
                 if (e.player == clip.povId)
                 {

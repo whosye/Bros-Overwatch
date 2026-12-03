@@ -24,10 +24,17 @@ public struct ReplayPlayerSnap
     public float holyRadius, holyProgress;
     public byte slivovice;        // zbyvajici nesmrtelnost z dedovy slivovice (desetiny s, 0 = nema)
     public bool visor;            // Viktor ma nasazene takticke bryle (ultimatka) - overlay v POTG a killcamu
-    public byte state;            // dalsi stavy postavy (StateShadow, StateHidden, StateRampage)
-    public const byte StateShadow = 1,   // Max ve stinove forme (pruhledny fialovy, bez zbrane)
-        StateHidden = 2,                 // Max schovany v obeti (ultimatka) - neni videt
-        StateRampage = 4;                // RAMPAGE (lebka v galerii) - cervena aura
+    public ushort state;          // dalsi stavy postavy (State...)
+    public const ushort StateShadow = 1,   // Max ve stinove forme (pruhledny fialovy, bez zbrane)
+        StateHidden = 2,                   // Max schovany v obeti (ultimatka) - neni videt
+        StateRampage = 4,                  // RAMPAGE (lebka v galerii) - cervena aura
+        StateRampageGold = 8,              // RAMPAGE splnena (zlata rampage) - zlata aura
+        StateBardAura = 16,                // Mosinova aura: noty a svetlo kolem nej (zelena = leceni)
+        StateBardSpeed = 32,               //   ... zluta = zrychleni
+        StateBardAmped = 64,               //   ... zesilena (vic not, jasnejsi)
+        StateRing = 128,                   // nasazeny Prsten - nepratele ho nevidi
+        StateRageReady = 256;              // Pova: Odveta pripravena (sekyrky pulzuji)
+    public byte rage;             // Pova: hnev v sekyrkach 0-255 (zare a plameny sekyrek)
 
     public const byte Alive = 1, Rushing = 2, Blocking = 4, Boosted = 8, Hidden = 16, Revealed = 32, Preaching = 64,
         Scoped = 128;   // mirí pres zamerovac (killcam z pohledu vraha: priblizeni a kruh)
@@ -74,8 +81,15 @@ public class ReplayFrame
     public ulong pickupMask = ulong.MaxValue;
     // o ktery bod se hralo (utok a obrana; -1 = jiny rezim) - sklopna podlaha a zabrany v zaznamu jako tehdy
     public sbyte matchPoint = -1;
-    public float buffFastCooldown, buffInvulnerable, buffTramal;
-    public float buffRampage;     // zbyvajici RAMPAGE hrace, z jehoz pohledu se prehrava (HUD - BuffUI)
+    public ReplayBuff[] buffs;    // aktivni buffy hrace na HUDu (BuffUI.CaptureLive)
+    // Blok a Odveta (Pova) - pruhy pod zamerovacem (BlockRageBarsUI)
+    public bool hasBlock, hasCounter, counterReady;
+    public byte blockFraction = 255, rage;
+    public float counterCooldown;
+    public bool boilerHeating;   // kotel topil (vzhled kotle a pulzujici okraje obrazu v prehratych patrech)
+    // Rolba: zivoty (-1 = nejede / znicena), kdo ji ridi a kdo se veze (id postav) - HUD rolby v POTG a killcamu
+    public float tractorHealth = -1f;
+    public int tractorDriver = -1, tractorPassenger = -1;
     // Tlacenice: kde byl Honza a oba Yarisy na trase (s, jak je hrac videl; -1 = jiny rezim), rychlost Honzy,
     // komu patril a co delal - v POTG stoji tam, kde tehdy
     public float pushRobot = -1f, pushCar0 = -1f, pushCar1 = -1f, pushRate;
@@ -83,6 +97,14 @@ public class ReplayFrame
     public bool pushSwapped;   // 2. kolo tlacenice (strany vymenene - Yarisy jedou opacne)
 
     public List<ReplayObjectState> objects = new List<ReplayObjectState>();
+}
+
+// Buff na HUDu: index v BuffUI.Defs, zbyvajici sekundy, doplnek k popisku (zesilena aura, pocet hracu).
+public struct ReplayBuff
+{
+    public byte index;
+    public float remaining;
+    public byte detail;
 }
 
 // ---------------- obecne zachycene efekty (granaty, pasti, smrst, lana...) ----------------
@@ -130,7 +152,10 @@ public enum ReplayEventType : byte
     Explosion, Sparks, Impact, Tracer, SpatialSound, GlobalSound, Sfx, ProjectileSpawn, ProjectileEnd,
     Voice, Swing, Reload, StopReload, Kick, FirstPersonKick, HudHit, HudFlash, HudSleep, HudTint, HudEnd,
     NanoAura, SleepShow, SleepHide, KillFeed, SurfaceMark, Taunt, SayWhatWave, FearShow, SniperTracer, Ultimate, StunShow, Ability, BoltCycle,
-    Announce   // napis na stredu obrazovky (CaptureUI) - jen kdyz se tyka hrace, z jehoz pohledu se prehrava
+    Announce,  // napis na stredu obrazovky (CaptureUI) - jen kdyz se tyka hrace, z jehoz pohledu se prehrava
+    SmokePuff, // oblak z kourove kapsle (jen castice - obecny zaznam objektu ho nezachyti)
+    Storm,     // smrst (cela - telo, prstence, stopa castic, hlava; obecny zaznam by vzal jen cast)
+    HudTrap    // nekdo sklapl past hrace (Honza) - znacka pod zamerovacem
 }
 
 public class ReplayEvent
@@ -151,7 +176,7 @@ public class ReplayEvent
 
 public class ReplayClip
 {
-    public const int Version = 10;   // 10: vymena stran v tlacenici   // 9: Honza a Yarisy tlacenice   // 8: RAMPAGE (aura, ikona, hlasky)   // 7: Viktorovy bryle u kazdeho hrace
+    public const int Version = 12;   // 12: smrst jako udalost, HUD rolby   // 11: vsechny buffy HUDu, blok / Odveta, zlata rampage, Mosinova aura, prsten, kotel   // 10: vymena stran v tlacenici   // 9: Honza a Yarisy tlacenice   // 8: RAMPAGE (aura, ikona, hlasky)   // 7: Viktorovy bryle u kazdeho hrace
     //   // 6: bod, o ktery se hralo (podlaha a zabrany v zaznamu)   // 5: natazeni luku u kazdeho hrace
 
     public int povId;
@@ -330,6 +355,7 @@ public class ReplayClip
             w.Write(p.health);
             w.Write(p.maxHealth);
             w.Write(p.charge);
+            w.Write(p.rage);
             w.Write(p.slivovice);
             w.Write(p.visor);
             w.Write(p.holyAim);
@@ -359,10 +385,27 @@ public class ReplayClip
         if (f.locked) WriteV(w, f.lockPoint);
         w.Write(f.pickupMask);
         w.Write(f.matchPoint);
-        w.Write(f.buffFastCooldown);
-        w.Write(f.buffInvulnerable);
-        w.Write(f.buffTramal);
-        w.Write(f.buffRampage);
+        var buffs = f.buffs ?? System.Array.Empty<ReplayBuff>();
+        w.Write((byte)buffs.Length);
+        foreach (var b in buffs)
+        {
+            w.Write(b.index);
+            w.Write(b.remaining);
+            w.Write(b.detail);
+        }
+        w.Write((byte)((f.hasBlock ? 1 : 0) | (f.hasCounter ? 2 : 0) | (f.counterReady ? 4 : 0) | (f.boilerHeating ? 8 : 0)));
+        if (f.hasBlock)
+        {
+            w.Write(f.blockFraction);
+            w.Write(f.rage);
+            w.Write(f.counterCooldown);
+        }
+        w.Write(f.tractorHealth);
+        if (f.tractorHealth >= 0f)
+        {
+            w.Write(f.tractorDriver);
+            w.Write(f.tractorPassenger);
+        }
         w.Write(f.pushRobot);
         if (f.pushRobot >= 0f)
         {
@@ -430,8 +473,9 @@ public class ReplayClip
         {
             f.players[i] = new ReplayPlayerSnap
             {
-                id = r.ReadInt32(), hero = r.ReadInt16(), team = r.ReadByte(), position = ReadV(r), yaw = r.ReadSingle(), flags = r.ReadByte(), state = r.ReadByte(),
-                health = r.ReadSingle(), maxHealth = r.ReadSingle(), charge = r.ReadByte(), slivovice = r.ReadByte(), visor = r.ReadBoolean(), holyAim = r.ReadBoolean(),
+                id = r.ReadInt32(), hero = r.ReadInt16(), team = r.ReadByte(), position = ReadV(r), yaw = r.ReadSingle(), flags = r.ReadByte(), state = r.ReadUInt16(),
+                health = r.ReadSingle(), maxHealth = r.ReadSingle(), charge = r.ReadByte(), rage = r.ReadByte(), slivovice = r.ReadByte(), visor = r.ReadBoolean(),
+                holyAim = r.ReadBoolean(),
             };
             if (f.players[i].holyAim)
             {
@@ -465,10 +509,26 @@ public class ReplayClip
         if (f.locked) f.lockPoint = ReadV(r);
         f.pickupMask = r.ReadUInt64();
         f.matchPoint = r.ReadSByte();
-        f.buffFastCooldown = r.ReadSingle();
-        f.buffInvulnerable = r.ReadSingle();
-        f.buffTramal = r.ReadSingle();
-        f.buffRampage = r.ReadSingle();
+        f.buffs = new ReplayBuff[r.ReadByte()];
+        for (int i = 0; i < f.buffs.Length; i++)
+            f.buffs[i] = new ReplayBuff { index = r.ReadByte(), remaining = r.ReadSingle(), detail = r.ReadByte() };
+        byte hudFlags = r.ReadByte();
+        f.hasBlock = (hudFlags & 1) != 0;
+        f.hasCounter = (hudFlags & 2) != 0;
+        f.counterReady = (hudFlags & 4) != 0;
+        f.boilerHeating = (hudFlags & 8) != 0;
+        if (f.hasBlock)
+        {
+            f.blockFraction = r.ReadByte();
+            f.rage = r.ReadByte();
+            f.counterCooldown = r.ReadSingle();
+        }
+        f.tractorHealth = r.ReadSingle();
+        if (f.tractorHealth >= 0f)
+        {
+            f.tractorDriver = r.ReadInt32();
+            f.tractorPassenger = r.ReadInt32();
+        }
         f.pushRobot = r.ReadSingle();
         if (f.pushRobot >= 0f)
         {

@@ -26,6 +26,7 @@ export async function readMatchTiming(assets) {
       'MatchManager', 'AdaptiveMusic', 'MusicCuePlayer', 'HangingFigure', 'FoldingFloor', 'PotgUI', 'PotgRecorder'].map(read),
     readFile(join(assets, 'Scenes', 'SampleScene.unity'), 'utf8'),
   ]);
+  const introMusic = field(await read('GameIntroUI'), 'ShotAt');
   const setup = field(capture, 'SetupSeconds');
   const attackSeconds = field(capture, 'AttackSeconds');
   const attackLimitStep = field(capture, 'AttackLimitStep');
@@ -183,7 +184,9 @@ export async function readMatchTiming(assets) {
       ] },
     ],
     cues: {
-      menu: [guide('Hlavní menu', 'Délku určuje přechod do lobby nebo zápasu.')],
+      menu: [guide('Hlavní menu',
+        `Při spuštění hry začíná hudba výstřelem v úvodním intru, ${seconds(introMusic)} po logu Unity (přeskočením intra hned). `
+        + 'Délku určuje přechod do lobby nebo zápasu.')],
       lobby: [guide('Lobby', 'Délku určuje host spuštěním zápasu. Hudba může pokračovat z hlavního menu.')],
       'attack.setup': [
         fixed('První kolo', `Odpočet končí otevřením bodu. Klasický útok začíná s ${seconds(attackSeconds)} na stranu a přidává čas za body. Vlastní Čas útoků celkem (${seconds(attackLimitStep)} až ${seconds(maxAttackLimit)}) se dělí napůl. Počítá jen aktivní hru a končí bez bonusů za body či prodloužení.`, setup, 'Otevření bodu · start kola'),

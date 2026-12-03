@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -8,6 +9,11 @@ using UnityEngine.UI;
 public partial class MainMenuUI
 {
     public GameObject Root { get; private set; }
+    // pro uvodni intro (GameIntroUI): nadpis, podtrzeni, pozadi a tlacitka domovske stranky
+    public TextMeshProUGUI Title { get; private set; }
+    public Image TitleAccent { get; private set; }
+    public RectTransform BackgroundRect { get; private set; }
+    public readonly List<RectTransform> HomeButtons=new List<RectTransform>();
     public Action OnSettings;
     public string Page { get; private set; }="Home";
     GameObject home,host,profile,smallLogo;
@@ -20,14 +26,14 @@ public partial class MainMenuUI
     {
         var root=UiKit.MakeImage(canvas,"MainMenu",Color.clear,MenuStyle.Center,Vector2.zero,Vector2.zero);
         UiKit.Stretch(root.rectTransform); root.raycastTarget=true; Root=root.gameObject;
-        MenuStyle.Background(Root.transform);
+        BackgroundRect=MenuStyle.Background(Root.transform).rectTransform;
         var scrim=new GameObject("Readability",typeof(RectTransform),typeof(MenuScrim)); scrim.transform.SetParent(Root.transform,false);
         UiKit.Stretch((RectTransform)scrim.transform); scrim.GetComponent<MenuScrim>().raycastTarget=false;
         home=MenuStyle.Box(Root.transform,"Home",Vector2.zero,new Vector2(1920,1080),Color.clear).gameObject;
         var title=MenuStyle.Text(home.transform,"GameTitle","BROS\nOVERWATCH",new Vector2(-560,225),new Vector2(600,220),84);
-        title.textWrappingMode=TextWrappingModes.Normal; title.fontStyle=FontStyles.Bold|FontStyles.Italic;
-        MenuStyle.Box(home.transform,"TitleAccent",new Vector2(-640,105),new Vector2(440,3),MenuStyle.Peach);
-        MenuStyle.Button(home.transform,"+   ZALOŽIT HRU",new Vector2(-625,35),new Vector2(470,70),()=>Navigate("Host"),true,36);
+        title.textWrappingMode=TextWrappingModes.Normal; title.fontStyle=FontStyles.Bold|FontStyles.Italic; Title=title;
+        TitleAccent=MenuStyle.Box(home.transform,"TitleAccent",new Vector2(-640,105),new Vector2(440,3),MenuStyle.Peach);
+        HomeButtons.Add((RectTransform)MenuStyle.Button(home.transform,"+   ZALOŽIT HRU",new Vector2(-625,35),new Vector2(470,70),()=>Navigate("Host"),true,36).transform);
         HomeAction("SERVERY",-55,()=>Navigate("Servers"));
         HomeAction("NASTAVENÍ",-135,()=>OnSettings?.Invoke());
         HomeAction("UKONČIT",-215,QuitGame);
@@ -45,6 +51,7 @@ public partial class MainMenuUI
     void HomeAction(string label,float y,UnityEngine.Events.UnityAction action)
     {
         var b=MenuStyle.Button(home.transform,label,new Vector2(-625,y),new Vector2(470,56),action,false,34);
+        HomeButtons.Add((RectTransform)b.transform);
         UiKit.SetButtonColor(b,Color.clear);
         b.GetComponentInChildren<TextMeshProUGUI>().alignment=TextAlignmentOptions.Left;
         b.GetComponentInChildren<TextMeshProUGUI>().margin=new Vector4(20,0,0,0);

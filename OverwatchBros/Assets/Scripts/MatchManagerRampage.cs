@@ -29,6 +29,8 @@ public partial class MatchManager
     public static float LocalRampageUntil;
     // Kdo ma prave rampage (u kazdeho hrace - aura a zaznam pro POTG / killcam); MaxValue = nikdo.
     public static ulong RampageHolderId = ulong.MaxValue;
+    // Rampage drzitele je uz splnena (zlata rampage) - zlata aura (i v zaznamu pro POTG / killcam).
+    public static bool RampageGolden;
     static ParticleSystem rampageAura;
     static ulong rampageAuraOwner = ulong.MaxValue;
 
@@ -37,6 +39,7 @@ public partial class MatchManager
     {
         LocalRampageUntil = 0f;
         RampageHolderId = ulong.MaxValue;
+        RampageGolden = false;
         rampageAura = null;
         rampageAuraOwner = ulong.MaxValue;
         rampageVoice = null;
@@ -188,6 +191,7 @@ public partial class MatchManager
         {
             case RampageStart:
                 RampageHolderId = playerId;
+                RampageGolden = false;
                 SetRampageAura(holder, true);
                 if (local) LocalRampageUntil = Time.time + remaining;
                 else CaptureUI.Announce($"{name} spustil RAMPAGE!", red, 3f);
@@ -205,6 +209,7 @@ public partial class MatchManager
             case RampageComplete:
                 // zlata rampage: aura zezlatne, odpocet v HUD bezi dal (konec - RampageGoldenEnd)
                 RampageHolderId = playerId;
+                RampageGolden = true;
                 SetRampageAura(holder, true, gold);
                 if (local) LocalRampageUntil = Time.time + remaining;
                 else CaptureUI.Announce($"{name}: RAMPAGE COMPLETE!", gold, 3f);
@@ -213,12 +218,13 @@ public partial class MatchManager
                     $"Plné zdraví  ·  nabitá ultimátka  ·  +50 % poškození ještě {remaining:0} s", gold, 4f, true);
                 break;
             case RampageGoldenEnd:
-                if (RampageHolderId == playerId) RampageHolderId = ulong.MaxValue;
+                if (RampageHolderId == playerId) { RampageHolderId = ulong.MaxValue; RampageGolden = false; }
                 if (rampageAuraOwner == playerId) SetRampageAura(null, false);
                 if (local) LocalRampageUntil = 0f;
                 break;
             case RampageFailed:
                 RampageHolderId = ulong.MaxValue;
+                RampageGolden = false;
                 SetRampageAura(null, false);
                 if (local) LocalRampageUntil = 0f;
                 RampageAnnounce(playerId, local, "RAMPAGE FAILED", $"{kills}/{RampageKillsNeeded} zabití", red, 3f, true);

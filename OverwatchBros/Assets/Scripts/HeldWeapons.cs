@@ -119,8 +119,9 @@ public partial class HeldWeapons : MonoBehaviour
 
     void UpdateRageGlow()
     {
-        if (rageBlock == null) rageBlock = GetComponent<BlockAbility>();
-        float target = !ghost && rageBlock != null && rageBlock.HasCounter ? rageBlock.Rage / BlockAbility.MaxRage : 0f;
+        if (rageBlock == null && !ghost) rageBlock = GetComponent<BlockAbility>();
+        // (duch v zaznamu: hnev ze snimku postavy)
+        float target = ghost ? GhostRage : rageBlock != null && rageBlock.HasCounter ? rageBlock.Rage / BlockAbility.MaxRage : 0f;
         rageLevel = Mathf.MoveTowards(rageLevel, target, Time.deltaTime * 2.5f);
         bool on = rageLevel > 0.01f;
         if (!on && !rageShown) return;
@@ -161,7 +162,7 @@ public partial class HeldWeapons : MonoBehaviour
             if (rageMaterials.Count == 0) { rageMaterials = null; return; }   // zbrane jeste nejsou postavene - zkusit znovu
         }
 
-        bool ready = rageBlock != null && rageBlock.CounterReady;
+        bool ready = ghost ? GhostRageReady : rageBlock != null && rageBlock.CounterReady;
         bool window = false;   // (drive okno po bloku - ted sekyrky drzi energii do prvniho zasahu)
         float pulse = ready ? 0.75f + 0.25f * Mathf.Sin(Time.time * Mathf.Lerp(5f, 16f, rageLevel)) : 1f;
         // (zare pres texturu sekyrek - detaily zustanou, jen rozzhavene; s hnevem jasnejsi)
@@ -713,7 +714,9 @@ public partial class HeldWeapons : MonoBehaviour
     Transform ghostCamera;
     bool ghostFirstPerson;
     public bool GhostDead, GhostThirdPerson, GhostBlocking, GhostUltCasting;
-    public bool GhostUntargetable;   // duch v zaznamu: Max ve stinu / v obeti - zbrane schovane jako ve hre
+    public bool GhostUntargetable;   // duch v zaznamu: Max ve stinu / v obeti, nepritel s Prstenem - zbrane schovane jako ve hre
+    public float GhostRage;          // duch v zaznamu: Povin hnev v sekyrkach (0-1)
+    public bool GhostRageReady;      //   ... Odveta pripravena
     public float GhostUltWindup, GhostCharge;
 
     public void SetGhost(HeroDefinition hero, bool firstPerson, Transform camera)

@@ -104,8 +104,10 @@ public class SmokeCapsuleAbility : NetworkBehaviour
         Puff(end);
     }
 
-    static void Puff(Vector3 point)
+    // Oblak koure (i z udalosti zaznamu - ReplayPlayer; obecny zaznam objektu castice nezachyti).
+    public static void Puff(Vector3 point)
     {
+        if (!ReplayPlayer.Active) ReplayLog.SmokePuff(point);
         var go = new GameObject("Smoke puff");
         go.transform.position = point;
         var ps = go.AddComponent<ParticleSystem>();
