@@ -357,6 +357,8 @@ public class BlockAbility : NetworkBehaviour
 
         float absorbed = Mathf.Min(amount * ability.blockAbsorb, energy.Value);
         energy.Value = Mathf.Max(0f, energy.Value - absorbed);
+        var recorder = GetComponent<PotgRecorder>();
+        if (recorder != null) recorder.ServerAddBlocked(absorbed);   // POTG: zablokovane poskozeni
         if (counter != null) rage.Value = Mathf.Min(MaxRage, rage.Value + absorbed * RageGain);   // Odveta: hnev z vyblokovaneho
 
         bool broken = energy.Value <= 0.001f;

@@ -415,6 +415,7 @@ public class PlayerHero : NetworkBehaviour
         {
             SetNameServerRpc(PreferredName);
             RequestHeroServerRpc(PreferredHero);
+            HeadshotSound.Preload();
         }
     }
 
@@ -1258,6 +1259,21 @@ public class PlayerHero : NetworkBehaviour
     {
         if (BotBrain.IsLocalHuman(this))
             HudUI.NotifyHit(kill);
+    }
+
+    // Vola Combat na serveru, kdyz tenhle hrac dal nebo dostal zasah do hlavy: zvuk jen jeho pocitaci (botum nic).
+    public void ServerPlayHeadshotSound()
+    {
+        if (!IsServer || !IsSpawned || isBot.Value || BotBrain.IsBot(gameObject)) return;
+        var target = new ClientRpcParams { Send = new ClientRpcSendParams { TargetClientIds = new[] { OwnerClientId } } };
+        HeadshotSoundClientRpc(target);
+    }
+
+    [ClientRpc]
+    void HeadshotSoundClientRpc(ClientRpcParams rpcParams = default)
+    {
+        if (BotBrain.IsLocalHuman(this))
+            HeadshotSound.Play();
     }
 
     void OnBoostedChanged(bool previous, bool current)

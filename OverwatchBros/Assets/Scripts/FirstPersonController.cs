@@ -393,6 +393,7 @@ public class FirstPersonController : NetworkBehaviour
     public void ServerSleep(float seconds, GameObject attacker)
     {
         if (!IsServer || CcImmune) return;
+        PotgRecorder.ServerNoteCrowdControl(attacker, gameObject);   // (pred prerusenim ultimatky)
 
         serverSleepUntil = Time.time + seconds;
         var attackerObject = attacker != null ? attacker.GetComponent<NetworkObject>() : null;
@@ -451,6 +452,7 @@ public class FirstPersonController : NetworkBehaviour
     public void ServerStun(float seconds, GameObject attacker = null, bool blind = true)
     {
         if (!IsServer || CcImmune) return;
+        PotgRecorder.ServerNoteCrowdControl(attacker, gameObject);   // (pred prerusenim ultimatky)
 
         var attackerObject = attacker != null ? attacker.GetComponent<NetworkObject>() : null;
         StunClientRpc(seconds, attackerObject != null ? attackerObject.OwnerClientId : ulong.MaxValue, blind);

@@ -40,7 +40,11 @@ public class PotgRecorder : NetworkBehaviour
     const float ComboPoints = 50f;        // za kazde dalsi zabiti v rade
     const float DamagePoints = 0.4f;      // za bod poskozeni
     const float HealPoints = 0.7f;        // za bod vyleceny spoluhraci
+    const float SaveHealPoints = 1.5f;    // za bod vyleceny spoluhraci, ktery mel pod SaveHealthFraction zivotu (zachrana)
+    const float SaveHealthFraction = 0.3f;
     const float SelfHealPoints = 0.2f;
+    const float BlockedPoints = 0.3f;     // za bod zablokovaneho poskozeni (Povin blok)
+    const float HeadshotPoints = 30f;     // zabiti zasahem do hlavy
     const float UltimatePoints = 50f;     // zabiti ultimatkou
     const float ShutdownPoints = 75f;     // zabiti nepritele, ktery zrovna pouzival ultimatku
     const float LongRangePoints = 30f;    // zabiti z dalky
@@ -101,9 +105,12 @@ public class PotgRecorder : NetworkBehaviour
     // ---------------- server: hodnoceni akci ----------------
 
     // Hodnoceni podobne jako v Overwatchi: pocita se, co hrac stihl behem par sekund.
-    //   zabiti 100, kazde dalsi v rade +50, poskozeni 0,4 za bod, leceni spoluhracu 0,7 za bod,
-    //   zabiti ultimatkou +50, zabiti nepritele pri jeho ultimatce +75, zabiti z dalky +30,
-    //   rozhodujici zabiti zapasu +50, omraceni +20.
+    //   zabiti 100, kazde dalsi v rade +50, poskozeni 0,4 za bod, zablokovane poskozeni 0,3 za bod,
+    //   leceni spoluhracu 0,7 za bod (spoluhrac pod 30 % zivotu = zachrana 1,5 za bod), leceni sebe 0,2 za bod,
+    //   zabiti ultimatkou +50, rozhodujici zabiti zapasu +50, zabiti z dalky +30, zabiti do hlavy +30,
+    //   omraceni / uspani +20.
+    //   Shutdown +75: zabiti, omraceni nebo uspani nepritele, ktery prave pouziva ultimatku (UsingUltimate) - omraceni
+    //   / uspani ultimatku zastavi a je to akce samo o sobe (i bez zabiti, jako v OW).
 
     void AddEvent(float points, int category = CategoryNone)
     {
@@ -117,12 +124,14 @@ public class PotgRecorder : NetworkBehaviour
             AddEvent(amount * DamagePoints);
     }
 
-    // Vola lecive pole: kolik zivotu hrac vylecil (sobe / spoluhraci).
-    public void ServerAddHealing(float amount, bool self)
+    // Vola lecive pole a Combat.HealPlayer: kolik zivotu hrac vylecil (sobe / spoluhraci). healthBefore = cast zivotu
+    // leceneho pred lecenim (0-1): spoluhrac skoro mrtvy = zachrana (Lifesaver jako v OW).
+    public void ServerAddHealing(float amount, bool self, float healthBefore = 1f)
     {
         if (!IsServer || amount <= 0f) return;
 
-        AddEvent(amount * (self ? SelfHealPoints : HealPoints), self ? CategoryNone : CategoryLifesaver);
+        float perPoint = self ? SelfHealPoints : healthBefore < SaveHealthFraction ? SaveHealPoints : HealPoints;
+        AddEvent(amount * perPoint, self ? CategoryNone : CategoryLifesaver);
 
         // Velke leceni je akce samo o sobe, i bez zabiti.
         if (self || Time.time - lastHealHighlight < ClipSeconds) return;
@@ -140,11 +149,29 @@ public class PotgRecorder : NetworkBehaviour
         }
     }
 
-    public void ServerAddStun()
+    // Vola Povin blok: kolik poskozeni zablokoval.
+    public void ServerAddBlocked(float amount)
     {
-        if (IsServer)
-            AddEvent(StunPoints);
+        if (IsServer && amount > 0f)
+            AddEvent(amount * BlockedPoints);
     }
+
+    // Vola FirstPersonController pri omraceni / uspani (pred tim, nez ultimatku preruseni ukonci): +StunPoints;
+    // kdyz nepritel prave pouziva ultimatku, je to Shutdown a hodnoti se hned (akce i bez zabiti).
+    public static void ServerNoteCrowdControl(GameObject attacker, GameObject victim)
+    {
+        if (attacker == null || victim == null || attacker == victim || Combat.SameTeam(attacker, victim)) return;
+        var recorder = attacker.GetComponent<PotgRecorder>();
+        if (recorder == null || !recorder.IsServer) return;
+        recorder.AddEvent(StunPoints);
+        if (!UsingUltimate(victim)) return;
+        recorder.AddEvent(ShutdownPoints, CategoryShutdown);
+        recorder.Evaluate();
+    }
+
+    // Combat: zabity nepritel pouzival ultimatku tesne pred smrtelnym zasahem (po smrti uz stav ultimatky platit nemusi).
+    // Plati jen behem MatchManager.ReportKill.
+    public static bool ServerKillShutdown;
 
     // Vola ultimatni schopnost, kdyz se pouzije (na serveru).
     public void ServerNoteUltimate()
@@ -153,7 +180,8 @@ public class PotgRecorder : NetworkBehaviour
             lastUltimateTime = Time.time;
     }
 
-    static bool UsingUltimate(GameObject player)
+    // Pouziva hrac prave ultimatku (trvajici - okamzite jako granat nebo posileni spoluhrace se nepocitaji)?
+    public static bool UsingUltimate(GameObject player)
     {
         if (player == null) return false;
 
@@ -161,14 +189,22 @@ public class PotgRecorder : NetworkBehaviour
         var boulder = player.GetComponent<BoulderAbility>();
         var visor = player.GetComponent<VisorAbility>();
         var storm = player.GetComponent<StormAbility>();
+        var ezekiel = player.GetComponent<EzekielAbility>();
+        var trespass = player.GetComponent<TrespassAbility>();
+        var bard = player.GetComponent<BardAbility>();
+        var infra = player.GetComponent<InfraAbility>();
         return (storm != null && storm.enabled && storm.IsStormActive)
             || (leap != null && leap.enabled && leap.IsAirborne)
             || (boulder != null && boulder.enabled && boulder.IsRolling)
-            || (visor != null && visor.enabled && visor.IsScanning);
+            || (visor != null && visor.enabled && visor.IsScanning)
+            || (ezekiel != null && ezekiel.enabled && ezekiel.IsCasting)
+            || (trespass != null && trespass.enabled && trespass.ServerActive)
+            || (bard != null && bard.enabled && bard.IsDancing)
+            || (infra != null && infra.enabled && infra.IsActive);
     }
 
     // Vola MatchManager, kdyz tenhle hrac nekoho zabil.
-    public void ServerOnKill(GameObject victim = null, bool finalBlow = false)
+    public void ServerOnKill(GameObject victim = null, bool finalBlow = false, bool headshot = false)
     {
         if (!IsServer) return;
 
@@ -180,10 +216,12 @@ public class PotgRecorder : NetworkBehaviour
             AddEvent(ComboPoints, CategoryMultiKill);
         if (now - lastUltimateTime <= WindowSeconds || UsingUltimate(gameObject))
             AddEvent(UltimatePoints, CategoryUltimate);
-        if (UsingUltimate(victim))
+        if (ServerKillShutdown || UsingUltimate(victim))
             AddEvent(ShutdownPoints, CategoryShutdown);
         if (victim != null && Vector3.Distance(victim.transform.position, transform.position) >= LongRangeMeters)
             AddEvent(LongRangePoints, CategorySharpshooter);
+        if (headshot)
+            AddEvent(HeadshotPoints, CategorySharpshooter);
         if (finalBlow)
             AddEvent(FinalBlowPoints, CategoryFinalBlow);
 

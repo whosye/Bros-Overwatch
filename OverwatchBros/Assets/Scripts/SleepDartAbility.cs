@@ -92,12 +92,8 @@ public class SleepDartAbility : NetworkBehaviour
             if (controller != null && victim.currentHealth.Value > 0f)
             {
                 controller.ServerSleep(ability.duration, gameObject);
-                // uspal ho: hlaska schopnosti (kdyz sipka zabije, mluvi hlaska k zabiti)
+                // uspal ho: hlaska schopnosti (kdyz sipka zabije, mluvi hlaska k zabiti; POTG pocita ServerSleep)
                 if (hero != null) hero.SayAbility(ability);
-
-                var recorder = GetComponent<PotgRecorder>();
-                if (recorder != null)
-                    recorder.ServerAddStun();
             }
         }
         else if (hero != null)

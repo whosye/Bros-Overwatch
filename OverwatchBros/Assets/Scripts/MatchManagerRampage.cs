@@ -43,8 +43,9 @@ public partial class MatchManager
         rampageVoiceLoaded = false;
     }
 
-    // Hlas "RAMPAGE!" pri spusteni (Resources/Audio/rampage_announcer): nositel naplno, ostatni slabeji. Pres
-    // Fx.PlayGlobal - zaznam ho ma, takze zazni i v POTG / killcamu. Bez souboru zustane puvodni zvuk uderu.
+    // Hlas "RAMPAGE!" po splneni vyzvy (RAMPAGE COMPLETE; Resources/Audio/rampage_announcer): kdo splnil naplno,
+    // ostatni slabeji. Pres Fx.PlayGlobal - zaznam ho ma, takze zazni i v POTG / killcamu. Bez souboru zustane puvodni
+    // zvuk vitezstvi. Pri sebrani lebky jen kratky zvuk uderu.
     static AudioClip rampageVoice;
     static bool rampageVoiceLoaded;
 
@@ -191,7 +192,7 @@ public partial class MatchManager
                 if (local) LocalRampageUntil = Time.time + remaining;
                 else CaptureUI.Announce($"{name} spustil RAMPAGE!", red, 3f);
                 RampageAnnounce(playerId, local, "RAMPAGE!", $"Zabij {RampageKillsNeeded} nepřátel  ·  +50 % poškození  ·  každé zabití +{RampageExtend:0} s", red, 3.5f, true);
-                if (!PlayRampageVoice(local) && local) Fx.PlayGlobal(ProceduralSfx.PotgSlowHit, 0.8f);
+                if (local) Fx.PlayGlobal(ProceduralSfx.PotgSlowHit, 0.8f);
                 break;
             case RampageKill:
                 if (local)
@@ -205,12 +206,9 @@ public partial class MatchManager
                 // zlata rampage: aura zezlatne, odpocet v HUD bezi dal (konec - RampageGoldenEnd)
                 RampageHolderId = playerId;
                 SetRampageAura(holder, true, gold);
-                if (local)
-                {
-                    LocalRampageUntil = Time.time + remaining;
-                    Fx.PlayGlobal(ProceduralSfx.CaptureWon, 0.9f);
-                }
+                if (local) LocalRampageUntil = Time.time + remaining;
                 else CaptureUI.Announce($"{name}: RAMPAGE COMPLETE!", gold, 3f);
+                if (!PlayRampageVoice(local) && local) Fx.PlayGlobal(ProceduralSfx.CaptureWon, 0.9f);
                 RampageAnnounce(playerId, local, "RAMPAGE COMPLETE!",
                     $"Plné zdraví  ·  nabitá ultimátka  ·  +50 % poškození ještě {remaining:0} s", gold, 4f, true);
                 break;

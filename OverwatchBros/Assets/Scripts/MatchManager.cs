@@ -155,7 +155,7 @@ public partial class MatchManager : NetworkBehaviour
         // Play of the game: hodnoceni akce (az po pripsani bodu, at se vi, jestli zabiti rozhodlo zapas).
         var recorder = killer.GetComponent<PotgRecorder>();
         if (recorder != null)
-            recorder.ServerOnKill(victim, matchOver.Value);
+            recorder.ServerOnKill(victim, matchOver.Value, source != null && source.EndsWith(Combat.HeadshotSuffix));
 
         if (hero != null)
             hero.NotifyKill();

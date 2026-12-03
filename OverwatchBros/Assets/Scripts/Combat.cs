@@ -84,6 +84,9 @@ public static class Combat
         var targetHero = target.GetComponent<PlayerHero>();
         if (targetHero != null)
             targetHero.ServerNoteAttacker(attacker);
+        // POTG: smrtelny zasah nepritele, ktery prave pouziva ultimatku (Shutdown) - zjistit pred smrti
+        bool victimUlting = wasAlive && attacker != target.gameObject && amount >= target.Effective
+            && PotgRecorder.UsingUltimate(target.gameObject);
         target.TakeDamage(amount);
         // nasazeny prsten sklouzne, kdyz nositel nekoho zrani
         if (boostedAttacker != null && match != null) match.ServerRingSlips(boostedAttacker);
@@ -106,6 +109,15 @@ public static class Combat
             var recorder = attacker.GetComponent<PotgRecorder>();
             if (recorder != null)
                 recorder.ServerAddDamage(before - target.Effective);
+
+            // zasah do hlavy (i smrtelny): zvuk slysi jen trefeny a strelec
+            if (headshot)
+            {
+                Debug.Log($"[Headshot] {(attackerHero != null ? attackerHero.DisplayName : attacker.name)} -> "
+                    + $"{(targetHero != null ? targetHero.DisplayName : target.name)} ({source}, {before - target.Effective:0} dmg{(killed ? ", zabiti" : "")})");
+                if (targetHero != null) targetHero.ServerPlayHeadshotSound();
+                if (attackerHero != null) attackerHero.ServerPlayHeadshotSound();
+            }
         }
 
         // Lifesteal (Pova): utocnik si vyleci cast skutecne zpusobeneho poskozeni.
@@ -119,7 +131,11 @@ public static class Combat
         }
 
         if (killed && match != null)
-            match.ReportKill(attacker, target.gameObject, headshot ? (source ?? "") + HeadshotSuffix : source);
+        {
+            PotgRecorder.ServerKillShutdown = victimUlting;
+            try { match.ReportKill(attacker, target.gameObject, headshot ? (source ?? "") + HeadshotSuffix : source); }
+            finally { PotgRecorder.ServerKillShutdown = false; }
+        }
     }
 
     // Leceni spoluhrace (jen server): lecitel dostane potvrzeni zasahu a nabiti ultimatky za vylecene HP.
@@ -139,7 +155,14 @@ public static class Combat
         if (match != null && (match.IsOver || match.IsLobby)) return 0f;
 
         amount *= HealingScale(healer);
+        float healthBefore = target.maxHealth > 0f ? target.currentHealth.Value / target.maxHealth : 1f;
         float healed = target.Heal(amount);
+        // POTG: leceni (spoluhrac skoro mrtvy = zachrana)
+        if (healer != null && healed > 0f)
+        {
+            var recorder = healer.GetComponent<PotgRecorder>();
+            if (recorder != null) recorder.ServerAddHealing(healed, healer == target.gameObject, healthBefore);
+        }
         if (healer != null && healed > 0f && healer != target.gameObject)
         {
             var healerHero = healer.GetComponent<PlayerHero>();

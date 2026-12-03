@@ -123,7 +123,8 @@ public class HealFieldAbility : NetworkBehaviour
 
             var recorder = GetComponent<PotgRecorder>();
             if (recorder != null)
-                recorder.ServerAddHealing(target.currentHealth.Value - before, target.gameObject == gameObject);
+                recorder.ServerAddHealing(target.currentHealth.Value - before, target.gameObject == gameObject,
+                    target.maxHealth > 0f ? before / target.maxHealth : 1f);
 
             // Leceni spoluhracu nabiji ultimatku (vlastni leceni ne).
             if (target.gameObject != gameObject)
